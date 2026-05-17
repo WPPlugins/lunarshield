@@ -1,0 +1,52 @@
+.lunarshield-toggle{
+    display:flex;
+    align-items:center;
+    gap:10px;
+}
+
+.lunarshield-toggle input{
+    position:absolute;
+    opacity:0;
+    pointer-events:none;
+}
+
+.lunarshield-toggle__ui{
+    width:44px;
+    height:24px;
+    border-radius:999px;
+    background:#c3c4c7;
+    position:relative;
+    transition:all .15s ease;
+    display:inline-block;
+}
+
+.lunarshield-toggle__ui::after{
+    content:"";
+    width:20px;
+    height:20px;
+    border-radius:999px;
+    background:#fff;
+    position:absolute;
+    top:2px;
+    left:2px;
+    transition:all .15s ease;
+    box-shadow:0 1px 2px rgba(0,0,0,.2);
+}
+
+.lunarshield-toggle input:checked + .lunarshield-toggle__ui{
+    background:#2271b1;
+}
+
+.lunarshield-toggle input:checked + .lunarshield-toggle__ui::after{
+    transform:translateX(20px);
+}
+
+.lunarshield-toggle__text{
+    font-weight:600;
+}
+
+.lunarshield h2 {
+    border-top: 1px solid #ccc;
+    padding-top: 2rem;
+    margin-top: 2rem;
+}
