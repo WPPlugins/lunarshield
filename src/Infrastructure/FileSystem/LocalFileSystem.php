@@ -76,8 +76,23 @@ final class LocalFileSystem implements FileSystemInterface
             return false;
         }
 
-        $mode = defined('FS_CHMOD_FILE') ? FS_CHMOD_FILE : false;
-        return (bool) $filesystem->put_contents($path, $contents, $mode);
+        return (bool) $filesystem->put_contents($path, $contents, $this->fileMode());
+    }
+
+    /**
+     * FS_CHMOD_FILE is only defined once WP_Filesystem() has run. Passing a falsy
+     * mode makes WP_Filesystem_Direct::chmod() read the constant anyway and fatal,
+     * so mirror core's default (wp-admin/includes/file.php) when it is missing.
+     */
+    private function fileMode(): int
+    {
+        if (defined('FS_CHMOD_FILE')) {
+            return (int) FS_CHMOD_FILE;
+        }
+
+        $indexPerms = @fileperms(ABSPATH . 'index.php');
+
+        return ($indexPerms !== false ? ($indexPerms & 0777) : 0644) | 0644;
     }
 
     public function deleteFile(string $path): bool

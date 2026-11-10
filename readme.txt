@@ -2,9 +2,9 @@
 Contributors: moonbaseoneit
 Tags: security, hardening, login, rate-limiter
 Requires at least: 6.5
-Tested up to: 6.9
+Tested up to: 7.1
 Requires PHP: 8.3
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -37,6 +37,18 @@ Not yet. Multisite support is planned for a future release.
 
 == Changelog ==
 
+= 1.0.1 =
+
+* Fix: enabling "Disable PHP execution in uploads" no longer causes a fatal error on sites where `FS_CHMOD_FILE` is not defined.
+* Tested with WordPress 7.0 and 7.1.
+* Admin stylesheet is now versioned with the plugin version for correct cache busting.
+
 = 1.0.0 =
 
 * Initial stable release.
+
+== Upgrade Notice ==
+
+= 1.0.1 =
+
+Fixes a fatal error when enabling uploads PHP execution protection. Recommended for all users.

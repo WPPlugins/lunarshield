@@ -82,7 +82,7 @@ final class ReportsController
             'lunarshield-admin',
             plugins_url('../../assets/css/admin.css', __FILE__),
             [],
-            '1.0.0'
+            LUNARSHIELD_VERSION
         );
     }
 

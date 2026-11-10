@@ -2,7 +2,7 @@
   "name": "moonbaseoneit/lunarshield",
   "description": "LunarShield - security hardening utilities for WordPress.",
   "type": "wordpress-plugin",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "GPL-2.0-or-later",
   "require": {
     "php": ">=8.3",
@@ -31,6 +31,10 @@
     "test": "phpunit",
     "lint": "phpcs --standard=phpcs.xml.dist",
     "lint:changed": "phpcs --standard=phpcs.xml.dist src templates lunarshield.php uninstall.php",
+    "test:wp": [
+      "Composer\\Config::disableProcessTimeout",
+      "bash scripts/local/wp-smoke-docker.sh"
+    ],
     "build:release": "bash scripts/build-release.sh"
   },
   "config": {
