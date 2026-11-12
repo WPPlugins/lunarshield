@@ -2,7 +2,7 @@
   "name": "moonbaseoneit/lunarshield",
   "description": "LunarShield - security hardening utilities for WordPress.",
   "type": "wordpress-plugin",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "license": "GPL-2.0-or-later",
   "require": {
     "php": ">=8.3",

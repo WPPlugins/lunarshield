@@ -7,6 +7,7 @@ namespace MoonBaseOneIT\LunarShield\Application\Providers;
 defined('ABSPATH') || exit;
 
 use MoonBaseOneIT\LunarShield\Application\Contracts\ServiceProviderInterface;
+use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\Container;
 use MoonBaseOneIT\LunarShield\Infrastructure\Contracts\FileSystemInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\FileSystem\LocalFileSystem;
@@ -47,7 +48,9 @@ final class InfrastructureProvider implements ServiceProviderInterface
 
         $container->bind(
             IpResolver::class,
-            static fn (Container $c): object => new IpResolver()
+            static fn (Container $c): object => new IpResolver(
+                $c->get(SettingsRepositoryInterface::class)
+            )
         );
 
         $container->bind(

@@ -10,6 +10,7 @@ use MoonBaseOneIT\LunarShield\Application\Contracts\RendererInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\Settings\WpOptionsSettingsRepository;
 use MoonBaseOneIT\LunarShield\Controllers\ReportsController;
+use MoonBaseOneIT\LunarShield\Services\ClientIp\ClientIpSettings;
 
 
 final class SettingsController
@@ -190,6 +191,7 @@ final class SettingsController
         $level = isset($inputArr['logging_level']) ? (string) $inputArr['logging_level'] : (string) ($current['logging_level'] ?? 'warning');
         $current['logging_level'] = in_array($level, $allowedLevels, true) ? $level : 'warning';
 
+        $current = array_merge($current, ClientIpSettings::sanitize($inputArr, $current));
 
         return $current;
     }

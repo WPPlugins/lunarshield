@@ -6,18 +6,87 @@ namespace MoonBaseOneIT\LunarShield\Services;
 
 defined('ABSPATH') || exit;
 
+use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
+use MoonBaseOneIT\LunarShield\Services\ClientIp\ClientIpPolicy;
+use MoonBaseOneIT\LunarShield\Services\ClientIp\CloudflareRanges;
+use MoonBaseOneIT\LunarShield\Services\ClientIp\IpRange;
+
+/**
+ * The one place that reads the client's address from the request.
+ *
+ * By default only the connection address (REMOTE_ADDR) is used. A forwarded header is honored
+ * only when configured, and only for connections from a trusted proxy (see ClientIpPolicy).
+ */
 final class IpResolver
 {
+    private const HEADER_SERVER_KEYS = [
+        ClientIpPolicy::SOURCE_CF_CONNECTING_IP => 'HTTP_CF_CONNECTING_IP',
+        ClientIpPolicy::SOURCE_X_FORWARDED_FOR => 'HTTP_X_FORWARDED_FOR',
+        ClientIpPolicy::SOURCE_X_REAL_IP => 'HTTP_X_REAL_IP',
+    ];
+
+    public function __construct(private readonly SettingsRepositoryInterface $settings)
+    {
+    }
+
     public function resolve(): string
     {
-        // REMOTE_ADDR only (avoid trusting spoofable headers by default)
-        if (!isset($_SERVER['REMOTE_ADDR'])) {
+        return $this->policy()->resolve($this->serverValue('REMOTE_ADDR'), $this->forwardedHeaders());
+    }
+
+    /**
+     * The address of whatever connected to the web server (a proxy or the client itself).
+     */
+    public function connectionAddress(): string
+    {
+        return IpRange::normalize($this->serverValue('REMOTE_ADDR')) ?? '';
+    }
+
+    public function connectionIsFromCloudflare(): bool
+    {
+        return (new ClientIpPolicy(ClientIpPolicy::SOURCE_REMOTE_ADDR, CloudflareRanges::ranges()))
+            ->isTrustedProxy($this->connectionAddress());
+    }
+
+    private function policy(): ClientIpPolicy
+    {
+        $trusted = [];
+
+        $custom = $this->settings->get('trusted_proxies', []);
+        foreach (is_array($custom) ? $custom : [] as $cidr) {
+            $range = is_string($cidr) ? IpRange::fromString($cidr) : null;
+            if ($range !== null) {
+                $trusted[] = $range;
+            }
+        }
+
+        if ((bool) $this->settings->get('trust_cloudflare', false)) {
+            $trusted = [...$trusted, ...CloudflareRanges::ranges()];
+        }
+
+        return new ClientIpPolicy((string) $this->settings->get('client_ip_source', ClientIpPolicy::SOURCE_REMOTE_ADDR), $trusted);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function forwardedHeaders(): array
+    {
+        $headers = [];
+        foreach (self::HEADER_SERVER_KEYS as $header => $serverKey) {
+            $headers[$header] = $this->serverValue($serverKey);
+        }
+
+        return $headers;
+    }
+
+    private function serverValue(string $key): string
+    {
+        if (!isset($_SERVER[$key]) || !is_string($_SERVER[$key])) {
             return '';
         }
 
-        $ip = sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR']));
-        $ip = trim($ip);
-
-        return filter_var($ip, FILTER_VALIDATE_IP) !== false ? $ip : '';
+        // Sanitized here; ClientIpPolicy then accepts only valid IP addresses.
+        return trim(sanitize_text_field(wp_unslash($_SERVER[$key])));
     }
 }

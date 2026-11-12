@@ -4,7 +4,7 @@ Tags: security, hardening, login, rate-limiter
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.3
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,7 @@ Security hardening utilities for WordPress, including rate limiting, uploads har
 LunarShield helps site administrators reduce common attack surfaces with a focused set of hardening controls:
 
 * Login rate limiting with block tracking
+* Correct visitor IPs behind Cloudflare, load balancers and reverse proxies
 * Uploads directory PHP execution protection
 * Optional WordPress version hiding
 * Admin settings and reports pages with capability checks
@@ -31,11 +32,26 @@ LunarShield helps site administrators reduce common attack surfaces with a focus
 
 No. End users can install and configure LunarShield from WordPress admin.
 
+= My site is behind Cloudflare or a proxy. What should I set? =
+
+Go to LunarShield → Settings → Client IP detection. The "Detected IP" row shows the address your
+request came from and the address LunarShield uses for you. If your site uses Cloudflare's proxy
+(orange cloud), click "Use Cloudflare settings". For your own load balancer or reverse proxy, choose
+the header it sets (usually X-Forwarded-For) and add its IP addresses under "Trusted proxies".
+Headers are only believed for requests that arrive from a trusted proxy, so visitors cannot fake
+their address. Leave the default if your site is not behind a proxy.
+
 = Is this multisite compatible? =
 
 Not yet. Multisite support is planned for a future release.
 
 == Changelog ==
+
+= 1.0.2 =
+
+* New: Client IP detection settings for sites behind Cloudflare, load balancers or reverse proxies. The login rate limiter now blocks the real visitor instead of the proxy's shared address.
+* New: "Detected IP" status on the settings page, with a one-click "Use Cloudflare settings" when your request comes through Cloudflare.
+* Security: forwarded headers are only trusted from proxies you trust; IPv6 addresses are normalized so one visitor cannot appear as several.
 
 = 1.0.1 =
 
@@ -48,6 +64,10 @@ Not yet. Multisite support is planned for a future release.
 * Initial stable release.
 
 == Upgrade Notice ==
+
+= 1.0.2 =
+
+Sites behind Cloudflare or a reverse proxy: open LunarShield → Settings → Client IP detection so the rate limiter blocks attackers, not your proxy.
 
 = 1.0.1 =
 

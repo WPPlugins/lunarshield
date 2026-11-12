@@ -54,6 +54,50 @@ if ($lunarshield_mode === 'field_only') :
             <?php endforeach; ?>
         </select>
 
+    <?php elseif ($lunarshield_type === 'textarea') : ?>
+        <textarea
+            id="<?php echo esc_attr($lunarshield_id); ?>"
+            name="<?php echo esc_attr($option_key); ?>[<?php echo esc_attr($field); ?>]"
+            rows="5"
+            cols="40"
+            class="code"
+        ><?php echo esc_textarea(isset($value) ? (string) $value : ''); ?></textarea>
+
+    <?php elseif ($lunarshield_type === 'client_ip_status') : ?>
+        <?php
+        $lunarshield_connection_ip = isset($connection_ip) ? (string) $connection_ip : '';
+        $lunarshield_client_ip = isset($client_ip) ? (string) $client_ip : '';
+        ?>
+        <p id="<?php echo esc_attr($lunarshield_id); ?>">
+            <?php
+            printf(
+                /* translators: 1: IP address of the connection, 2: IP address LunarShield uses for the visitor */
+                esc_html__('Your connection comes from %1$s. LunarShield identifies you as %2$s.', 'lunarshield'),
+                '<code>' . esc_html($lunarshield_connection_ip !== '' ? $lunarshield_connection_ip : '—') . '</code>',
+                '<code>' . esc_html($lunarshield_client_ip !== '' ? $lunarshield_client_ip : '—') . '</code>'
+            );
+            ?>
+        </p>
+        <?php if (!empty($suggest_cloudflare)) : ?>
+            <div class="notice notice-warning inline">
+                <p>
+                    <?php echo esc_html__('This request came through Cloudflare\'s network. If this site uses Cloudflare\'s proxy, use the Cloudflare settings so LunarShield sees each visitor\'s real IP. Otherwise, leave this as it is.', 'lunarshield'); ?>
+                </p>
+                <p>
+                    <a class="button" href="<?php echo esc_url(isset($use_cloudflare_url) ? (string) $use_cloudflare_url : ''); ?>">
+                        <?php echo esc_html__('Use Cloudflare settings', 'lunarshield'); ?>
+                    </a>
+                </p>
+            </div>
+        <?php endif; ?>
+        <?php if (!empty($header_without_trusted_proxies)) : ?>
+            <div class="notice notice-warning inline">
+                <p>
+                    <?php echo esc_html__('A forwarded header is selected, but no proxies are trusted, so LunarShield still uses the connection address. Turn on "Trust Cloudflare" or add your proxies below.', 'lunarshield'); ?>
+                </p>
+            </div>
+        <?php endif; ?>
+
     <?php else : ?>
         <?php
         /** @var bool $lunarshield_enabled */

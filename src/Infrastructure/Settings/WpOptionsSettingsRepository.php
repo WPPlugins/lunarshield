@@ -26,6 +26,10 @@ final class WpOptionsSettingsRepository implements SettingsRepositoryInterface
         'logging_enabled' => false,
         'logging_level' => 'warning', // debug|info|notice|warning|error|critical|alert|emergency
 
+        // Client IP detection (see ClientIpPolicy). Safe default: the connection address only.
+        'client_ip_source' => 'remote_addr',
+        'trust_cloudflare' => false,
+        'trusted_proxies' => [],
     ];
 
     public function getAll(): array
