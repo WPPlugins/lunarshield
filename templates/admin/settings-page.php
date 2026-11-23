@@ -116,6 +116,9 @@ if ($lunarshield_mode === 'field_only') :
                 <?php echo esc_html($lunarshield_enabled ? 'Enabled' : 'Disabled'); ?>
             </span>
         </label>
+        <?php if (!empty($status)) : ?>
+            <p class="lunarshield-field-status"><?php echo esc_html((string) $status); ?></p>
+        <?php endif; ?>
     <?php endif; ?>
 
     <?php if (!empty($description)) : ?>

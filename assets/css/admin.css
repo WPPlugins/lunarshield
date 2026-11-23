@@ -50,3 +50,240 @@
     padding-top: 2rem;
     margin-top: 2rem;
 }
+/* Reports page */
+.lunarshield-reports .lunarshield-ranges {
+    float: none;
+    margin: 8px 0 0;
+}
+
+.lunarshield-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin: 16px 0 8px;
+}
+
+.lunarshield-card {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 14px 16px;
+    background: #fff;
+    border: 1px solid #c3c4c7;
+    border-radius: 4px;
+}
+
+.lunarshield-card__number {
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.lunarshield-card__label {
+    font-weight: 600;
+}
+
+.lunarshield-card__hint {
+    color: #646970;
+    font-size: 12px;
+}
+
+.lunarshield-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    gap: 20px;
+}
+
+.lunarshield-column {
+    min-width: 0;
+    overflow-x: auto;
+}
+
+.lunarshield-reports .num {
+    text-align: right;
+}
+
+.lunarshield-badge {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    line-height: 1.8;
+    white-space: nowrap;
+}
+
+.lunarshield-badge--blocked {
+    background: #fcf0f1;
+    color: #8a2424;
+}
+
+.lunarshield-badge--account {
+    background: #fcf9e8;
+    color: #6d5003;
+    margin-left: 4px;
+}
+
+.lunarshield-unblock {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+}
+
+.lunarshield-filters .actions label:not(.screen-reader-text) {
+    margin-left: 4px;
+}
+
+.lunarshield-date {
+    white-space: nowrap;
+}
+
+.lunarshield-type--login-blocked {
+    color: #8a2424;
+    font-weight: 600;
+}
+
+.lunarshield-type--login-failed {
+    color: #6d5003;
+}
+
+.lunarshield-events .column-time { width: 170px; }
+.lunarshield-events .column-type { width: 150px; }
+.lunarshield-events .column-ip { width: 170px; }
+.lunarshield-events .column-username { width: 150px; }
+.lunarshield-events .column-channel { width: 110px; }
+
+.lunarshield-events .column-details {
+    overflow: hidden;
+}
+
+.lunarshield-detail {
+    display: block;
+}
+
+/* One line, full text on hover: user agents are long and rarely the point. */
+.lunarshield-user-agent {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 12px;
+}
+
+.lunarshield-filters .search-box input[type="search"] {
+    width: 260px;
+}
+
+/* Focus moves here after the recent events update (for screen readers); no outline on a heading. */
+#recent-events:focus {
+    outline: none;
+}
+
+/* Phones: WordPress's own admin breakpoint. */
+@media screen and (max-width: 782px) {
+    .lunarshield-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .lunarshield-card {
+        padding: 10px 12px;
+    }
+
+    .lunarshield-card__number {
+        font-size: 22px;
+    }
+
+    .lunarshield-columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Each table row becomes a small card, every value labelled with its column. */
+    .lunarshield-stack,
+    .lunarshield-stack tbody,
+    .lunarshield-stack tr,
+    .lunarshield-stack td {
+        display: block;
+        width: auto;
+    }
+
+    .lunarshield-stack thead {
+        display: none;
+    }
+
+    .lunarshield-stack tr {
+        padding: 8px 12px;
+        border-bottom: 1px solid #c3c4c7;
+    }
+
+    /* Label on the left, the cell's own content flowing beside it (as in core's list tables). */
+    .lunarshield-stack td {
+        position: relative;
+        padding: 3px 0;
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+
+    .lunarshield-stack td[data-colname] {
+        padding-left: 38%;
+    }
+
+    .lunarshield-stack td[data-colname]::before {
+        content: attr(data-colname);
+        position: absolute;
+        left: 0;
+        width: 34%;
+        font-weight: 600;
+        color: #50575e;
+    }
+
+    .lunarshield-stack td.num {
+        text-align: left;
+    }
+
+    .lunarshield-stack .lunarshield-user-agent {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .lunarshield-filters .search-box {
+        float: none;
+        display: flex;
+        gap: 6px;
+        margin-bottom: 8px;
+    }
+
+    .lunarshield-filters .search-box input[type="search"] {
+        flex: 1;
+        width: auto;
+    }
+
+    .lunarshield-filters .tablenav .actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        float: none;
+    }
+
+    .lunarshield-filters .tablenav .actions select {
+        flex: 1 1 45%;
+        max-width: none;
+    }
+
+    .lunarshield-date {
+        display: flex;
+        flex: 1 1 100%;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .lunarshield-date label {
+        flex: 0 0 3em;
+    }
+
+    .lunarshield-date input[type="date"] {
+        flex: 1;
+    }
+}

@@ -13,7 +13,7 @@ final class WpOptionsSettingsRepository implements SettingsRepositoryInterface
     public const OPTION_KEY = 'lunarshield_state';
 
     /** @var array<string, mixed> */
-    private array $defaults = [
+    public const DEFAULTS = [
         'hide_wp_version' => false,
         'disable_uploads_php_execution' => false,
 
@@ -29,13 +29,20 @@ final class WpOptionsSettingsRepository implements SettingsRepositoryInterface
         // Client IP detection (see ClientIpPolicy). Safe default: the connection address only.
         'client_ip_source' => 'remote_addr',
         'trust_cloudflare' => false,
+        // Opt-in weekly download of Cloudflare's ranges (contacts api.cloudflare.com).
+        'cloudflare_ranges_auto_update' => false,
         'trusted_proxies' => [],
+
+        // Reports: security events older than this are deleted daily (EventRetention clamps it).
+        'event_retention_days' => 30,
+        // Privacy: shorten IPs (IPv4 /24, IPv6 /48) before events are stored or logged.
+        'anonymize_ips' => false,
     ];
 
     public function getAll(): array
     {
         $raw = get_option(self::OPTION_KEY, []);
-        return is_array($raw) ? array_merge($this->defaults, $raw) : $this->defaults;
+        return is_array($raw) ? array_merge(self::DEFAULTS, $raw) : self::DEFAULTS;
     }
 
     public function get(string $key, mixed $default = null): mixed
@@ -53,14 +60,14 @@ final class WpOptionsSettingsRepository implements SettingsRepositoryInterface
 
     public function replace(array $settings): void
     {
-        $merged = array_merge($this->defaults, $settings);
+        $merged = array_merge(self::DEFAULTS, $settings);
         update_option(self::OPTION_KEY, $merged, false);
     }
 
     public function ensureDefaults(): void
     {
         if (false === get_option(self::OPTION_KEY, false)) {
-            add_option(self::OPTION_KEY, $this->defaults, '', false);
+            add_option(self::OPTION_KEY, self::DEFAULTS, '', false);
             return;
         }
 

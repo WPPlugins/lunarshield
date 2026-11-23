@@ -16,7 +16,7 @@ final class ClientIpSettings
     /**
      * @param array<string, mixed> $input   raw form values
      * @param array<string, mixed> $current stored settings
-     * @return array{client_ip_source: string, trust_cloudflare: bool, trusted_proxies: list<string>}
+     * @return array{client_ip_source: string, trust_cloudflare: bool, cloudflare_ranges_auto_update: bool, trusted_proxies: list<string>}
      */
     public static function sanitize(array $input, array $current): array
     {
@@ -31,6 +31,7 @@ final class ClientIpSettings
         return [
             'client_ip_source' => in_array($source, ClientIpPolicy::SOURCES, true) ? $source : ClientIpPolicy::SOURCE_REMOTE_ADDR,
             'trust_cloudflare' => !empty($input['trust_cloudflare']),
+            'cloudflare_ranges_auto_update' => !empty($input['cloudflare_ranges_auto_update']),
             'trusted_proxies' => $proxies,
         ];
     }

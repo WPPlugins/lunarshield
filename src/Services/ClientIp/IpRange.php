@@ -54,6 +54,28 @@ final class IpRange
             && self::mask($packed, $this->prefix) === $this->network;
     }
 
+    /** The range's first address as packed bytes (4 for IPv4, 16 for IPv6). */
+    public function firstPacked(): string
+    {
+        return $this->network;
+    }
+
+    /** The range's last address as packed bytes. */
+    public function lastPacked(): string
+    {
+        return $this->network | ~self::mask(str_repeat("\xFF", strlen($this->network)), $this->prefix);
+    }
+
+    public function prefix(): int
+    {
+        return $this->prefix;
+    }
+
+    public function isIpv4(): bool
+    {
+        return strlen($this->network) === 4;
+    }
+
     public function __toString(): string
     {
         return inet_ntop($this->network) . '/' . $this->prefix;

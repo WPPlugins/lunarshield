@@ -14,6 +14,9 @@ defined('ABSPATH') || exit;
  */
 final class CloudflareRanges
 {
+    /** When CIDRS was last compared with Cloudflare's list (shown on the settings page). */
+    public const CHECKED_ON = '2026-11-11';
+
     public const CIDRS = [
         '173.245.48.0/20',
         '103.21.244.0/22',

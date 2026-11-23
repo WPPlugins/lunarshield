@@ -8,7 +8,7 @@ defined('ABSPATH') || exit;
 
 use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\ClientIpPolicy;
-use MoonBaseOneIT\LunarShield\Services\ClientIp\CloudflareRanges;
+use MoonBaseOneIT\LunarShield\Services\ClientIp\CloudflareRangeSource;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\IpRange;
 
 /**
@@ -25,8 +25,10 @@ final class IpResolver
         ClientIpPolicy::SOURCE_X_REAL_IP => 'HTTP_X_REAL_IP',
     ];
 
-    public function __construct(private readonly SettingsRepositoryInterface $settings)
-    {
+    public function __construct(
+        private readonly SettingsRepositoryInterface $settings,
+        private readonly CloudflareRangeSource $cloudflare
+    ) {
     }
 
     public function resolve(): string
@@ -44,7 +46,7 @@ final class IpResolver
 
     public function connectionIsFromCloudflare(): bool
     {
-        return (new ClientIpPolicy(ClientIpPolicy::SOURCE_REMOTE_ADDR, CloudflareRanges::ranges()))
+        return (new ClientIpPolicy(ClientIpPolicy::SOURCE_REMOTE_ADDR, $this->cloudflare->ranges()))
             ->isTrustedProxy($this->connectionAddress());
     }
 
@@ -61,7 +63,7 @@ final class IpResolver
         }
 
         if ((bool) $this->settings->get('trust_cloudflare', false)) {
-            $trusted = [...$trusted, ...CloudflareRanges::ranges()];
+            $trusted = [...$trusted, ...$this->cloudflare->ranges()];
         }
 
         return new ClientIpPolicy((string) $this->settings->get('client_ip_source', ClientIpPolicy::SOURCE_REMOTE_ADDR), $trusted);

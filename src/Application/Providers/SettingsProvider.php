@@ -6,14 +6,23 @@ namespace MoonBaseOneIT\LunarShield\Application\Providers;
 
 defined('ABSPATH') || exit;
 
-use MoonBaseOneIT\LunarShield\Application\Contracts\MetricsRepositoryInterface;
+use MoonBaseOneIT\LunarShield\Application\Contracts\EventQueryInterface;
+use MoonBaseOneIT\LunarShield\Application\Contracts\PersonalDataEventsInterface;
+use MoonBaseOneIT\LunarShield\Application\Contracts\UserDirectoryInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\RendererInterface;
+use MoonBaseOneIT\LunarShield\Application\Contracts\RequestContextInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\ServiceProviderInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
+use MoonBaseOneIT\LunarShield\Application\Services\ConfigurationEventRecorder;
+use MoonBaseOneIT\LunarShield\Application\Services\LoginThrottle;
+use MoonBaseOneIT\LunarShield\Application\Services\ReportsOverview;
 use MoonBaseOneIT\LunarShield\Controllers\ClientIpSettingsController;
+use MoonBaseOneIT\LunarShield\Controllers\PrivacyController;
 use MoonBaseOneIT\LunarShield\Controllers\ReportsController;
 use MoonBaseOneIT\LunarShield\Controllers\SettingsController;
+use MoonBaseOneIT\LunarShield\Infrastructure\ClientIp\CloudflareRangesStoreInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\Container;
+use MoonBaseOneIT\LunarShield\Infrastructure\Time\ClockInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\Renderer\PhpRenderer;
 use MoonBaseOneIT\LunarShield\Infrastructure\Settings\WpOptionsSettingsRepository;
 use MoonBaseOneIT\LunarShield\Services\IpResolver;
@@ -46,7 +55,8 @@ final class SettingsProvider implements ServiceProviderInterface
             static fn (Container $c): object => new ClientIpSettingsController(
                 $c->get(SettingsRepositoryInterface::class),
                 $c->get(RendererInterface::class),
-                $c->get(IpResolver::class)
+                $c->get(IpResolver::class),
+                $c->get(CloudflareRangesStoreInterface::class)
             )
         );
 
@@ -55,7 +65,22 @@ final class SettingsProvider implements ServiceProviderInterface
             static fn (Container $c): object => new ReportsController(
                 $c->get(RendererInterface::class),
                 $c->get(SettingsRepositoryInterface::class),
-                $c->get(MetricsRepositoryInterface::class)
+                $c->get(EventQueryInterface::class),
+                $c->get(ReportsOverview::class),
+                $c->get(LoginThrottle::class),
+                $c->get(ConfigurationEventRecorder::class),
+                $c->get(ClockInterface::class),
+                $c->get(RequestContextInterface::class)
+            )
+        );
+
+        $container->bind(
+            PrivacyController::class,
+            static fn (Container $c): object => new PrivacyController(
+                $c->get(PersonalDataEventsInterface::class),
+                $c->get(UserDirectoryInterface::class),
+                $c->get(RequestContextInterface::class),
+                $c->get(SettingsRepositoryInterface::class)
             )
         );
     }

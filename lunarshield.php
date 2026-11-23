@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Plugin Name: LunarShield
  * Description: Security hardening utilities for WordPress (MoonBase One IT).
- * Version: 1.0.2
+ * Version: 1.1.0
  * Requires at least: 6.5
  * Requires PHP: 8.3
  * Text Domain: lunarshield
@@ -17,7 +17,7 @@ declare(strict_types=1);
  */
 
 defined('ABSPATH') || exit;
-define('LUNARSHIELD_VERSION', '1.0.2');
+define('LUNARSHIELD_VERSION', '1.1.0');
 define('LUNARSHIELD_PLUGIN_FILE', __FILE__);
 define('LUNARSHIELD_PLUGIN_DIR', __DIR__);
 

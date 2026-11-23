@@ -8,9 +8,12 @@ defined('ABSPATH') || exit;
 
 use MoonBaseOneIT\LunarShield\Application\Contracts\RendererInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
+use MoonBaseOneIT\LunarShield\Infrastructure\ClientIp\CloudflareRangesStoreInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\Settings\WpOptionsSettingsRepository;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\ClientIpPolicy;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\ClientIpSettings;
+use MoonBaseOneIT\LunarShield\Services\ClientIp\CloudflareRanges;
+use MoonBaseOneIT\LunarShield\Services\ClientIp\CloudflareRangeSource;
 use MoonBaseOneIT\LunarShield\Services\IpResolver;
 
 /**
@@ -30,7 +33,8 @@ final class ClientIpSettingsController
     public function __construct(
         private readonly SettingsRepositoryInterface $settings,
         private readonly RendererInterface $renderer,
-        private readonly IpResolver $ipResolver
+        private readonly IpResolver $ipResolver,
+        private readonly CloudflareRangesStoreInterface $cloudflareRanges
     ) {
     }
 
@@ -42,6 +46,7 @@ final class ClientIpSettingsController
             'client_ip_status' => [__('Detected IP', 'lunarshield'), 'renderStatusField'],
             'client_ip_source' => [__('Client IP source', 'lunarshield'), 'renderSourceField'],
             'trust_cloudflare' => [__('Trust Cloudflare', 'lunarshield'), 'renderTrustCloudflareField'],
+            'cloudflare_ranges_auto_update' => [__('Update Cloudflare ranges', 'lunarshield'), 'renderCloudflareRangesUpdateField'],
             'trusted_proxies' => [__('Trusted proxies', 'lunarshield'), 'renderTrustedProxiesField'],
         ];
 
@@ -97,6 +102,18 @@ final class ClientIpSettingsController
         ]);
     }
 
+    public function renderCloudflareRangesUpdateField(): void
+    {
+        $enabled = (bool) $this->settings->get(CloudflareRangeSource::SETTING, false);
+
+        $this->renderField('toggle', [
+            'field' => CloudflareRangeSource::SETTING,
+            'enabled' => $enabled,
+            'description' => __('Download Cloudflare\'s current IP ranges from api.cloudflare.com once a week, so a new Cloudflare range is trusted before the next LunarShield update. Only used when Trust Cloudflare is on. No information about this site is sent.', 'lunarshield'),
+            'status' => $this->cloudflareRangesStatus($enabled),
+        ]);
+    }
+
     public function renderTrustedProxiesField(): void
     {
         $this->renderField('textarea', [
@@ -125,6 +142,39 @@ final class ClientIpSettingsController
         ]));
 
         wp_safe_redirect(admin_url('admin.php?page=' . self::PAGE_SLUG));
+    }
+
+    private function cloudflareRangesStatus(bool $enabled): string
+    {
+        $bundled = sprintf(
+            /* translators: %s: date the bundled list was last checked, YYYY-MM-DD */
+            __('Using the list bundled with LunarShield (checked %s).', 'lunarshield'),
+            CloudflareRanges::CHECKED_ON
+        );
+
+        if (!$enabled) {
+            return $bundled;
+        }
+
+        $fetchedAt = $this->cloudflareRanges->fetchedAt();
+        $status = $fetchedAt > 0 && $this->cloudflareRanges->cidrs() !== []
+            ? sprintf(
+                /* translators: %s: date and time of the last successful download */
+                __('Using the list downloaded from Cloudflare on %s.', 'lunarshield'),
+                (string) wp_date(get_option('date_format') . ' ' . get_option('time_format'), $fetchedAt)
+            )
+            : __('Not downloaded yet.', 'lunarshield') . ' ' . $bundled;
+
+        $error = $this->cloudflareRanges->lastError();
+        if ($error !== '') {
+            $status .= ' ' . sprintf(
+                /* translators: %s: error message */
+                __('The last update failed: %s', 'lunarshield'),
+                $error
+            );
+        }
+
+        return $status;
     }
 
     /**

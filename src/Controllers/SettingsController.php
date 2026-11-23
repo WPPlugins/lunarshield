@@ -10,6 +10,7 @@ use MoonBaseOneIT\LunarShield\Application\Contracts\RendererInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\Settings\WpOptionsSettingsRepository;
 use MoonBaseOneIT\LunarShield\Controllers\ReportsController;
+use MoonBaseOneIT\LunarShield\Application\Services\EventRetention;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\ClientIpSettings;
 
 
@@ -139,6 +140,30 @@ final class SettingsController
             'lunarshield_logging_section'
         );
 
+        // Reports
+        add_settings_section(
+            'lunarshield_reports_section',
+            __('Reports', 'lunarshield'),
+            static fn () => null,
+            self::PAGE_SLUG
+        );
+
+        add_settings_field(
+            EventRetention::SETTING,
+            __('Keep security events (days)', 'lunarshield'),
+            [$this, 'renderEventRetentionField'],
+            self::PAGE_SLUG,
+            'lunarshield_reports_section'
+        );
+
+        add_settings_field(
+            'anonymize_ips',
+            __('Anonymize IP addresses', 'lunarshield'),
+            [$this, 'renderAnonymizeIpsField'],
+            self::PAGE_SLUG,
+            'lunarshield_reports_section'
+        );
+
     }
 
     /**
@@ -190,6 +215,12 @@ final class SettingsController
 
         $level = isset($inputArr['logging_level']) ? (string) $inputArr['logging_level'] : (string) ($current['logging_level'] ?? 'warning');
         $current['logging_level'] = in_array($level, $allowedLevels, true) ? $level : 'warning';
+
+        if (array_key_exists(EventRetention::SETTING, $inputArr)) {
+            $current[EventRetention::SETTING] = EventRetention::clampDays($inputArr[EventRetention::SETTING]);
+        }
+
+        $current['anonymize_ips'] = isset($inputArr['anonymize_ips']) && (bool) $inputArr['anonymize_ips'];
 
         $current = array_merge($current, ClientIpSettings::sanitize($inputArr, $current));
 
@@ -278,6 +309,36 @@ final class SettingsController
             'max' => 50,
             'option_key' => WpOptionsSettingsRepository::OPTION_KEY,
             'description' => 'Number of failed attempts allowed within the window.',
+        ]);
+    }
+
+    public function renderEventRetentionField(): void
+    {
+        $state = $this->settings->getAll();
+
+        $this->renderer->render('admin/settings-page.php', [
+            'mode' => 'field_only',
+            'type' => 'number',
+            'field' => EventRetention::SETTING,
+            'value' => EventRetention::clampDays($state[EventRetention::SETTING] ?? EventRetention::DEFAULT_DAYS),
+            'min' => EventRetention::MIN_DAYS,
+            'max' => EventRetention::MAX_DAYS,
+            'option_key' => WpOptionsSettingsRepository::OPTION_KEY,
+            'description' => __('How long to keep security events (failed, blocked and successful logins). Older events are deleted daily.', 'lunarshield'),
+        ]);
+    }
+
+    public function renderAnonymizeIpsField(): void
+    {
+        $state = $this->settings->getAll();
+
+        $this->renderer->render('admin/settings-page.php', [
+            'mode' => 'field_only',
+            'type' => 'toggle',
+            'field' => 'anonymize_ips',
+            'enabled' => (bool) ($state['anonymize_ips'] ?? false),
+            'option_key' => WpOptionsSettingsRepository::OPTION_KEY,
+            'description' => __('Store and log shortened IP addresses: the last part of an IPv4 address and most of an IPv6 address are removed (203.0.113.77 becomes 203.0.113.0). Reports then show networks instead of single visitors, and Unblock clears every blocked address in that network. Blocking still uses the full address. Events recorded before you turn this on keep their full IP until retention removes them.', 'lunarshield'),
         ]);
     }
 

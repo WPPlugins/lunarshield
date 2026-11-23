@@ -7,128 +7,106 @@ namespace MoonBaseOneIT\LunarShield\Application\Providers;
 defined('ABSPATH') || exit;
 
 use MoonBaseOneIT\LunarShield\Application\Contracts\HookProviderInterface;
-use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
-use MoonBaseOneIT\LunarShield\Application\Services\MetricsRecorder;
+use MoonBaseOneIT\LunarShield\Application\Contracts\RequestContextInterface;
+use MoonBaseOneIT\LunarShield\Application\Services\LoginEventRecorder;
+use MoonBaseOneIT\LunarShield\Application\Services\LoginThrottle;
 use MoonBaseOneIT\LunarShield\Infrastructure\Container;
-use MoonBaseOneIT\LunarShield\Services\IpResolver;
-use MoonBaseOneIT\LunarShield\Services\RateLimiter;
-use Psr\Log\LoggerInterface;
 use WP_Error;
 
+/**
+ * Login rate limiting: counts failed logins per client IP and refuses further attempts once the
+ * limit is reached. A refused attempt is recorded as `login.blocked`; LoginEventsProvider records
+ * every other outcome and recognises the block by BLOCKED_ERROR_CODE, so it isn't counted twice.
+ *
+ * REST application passwords are checked by core without `authenticate` or `wp_login_failed`,
+ * so their wrong guesses are counted from `application_password_failed_authentication`, and a
+ * blocked IP's request is not treated as an API request, so core skips the password check. Over
+ * XML-RPC application passwords go through `authenticate`, which already covers them.
+ */
 final class RateLimiterProvider implements HookProviderInterface
 {
-    private SettingsRepositoryInterface $settings;
-    private RateLimiter $rateLimiter;
-    private IpResolver $ipResolver;
-    private LoggerInterface $logger;
-    private MetricsRecorder $metricsRecorder;
+    public const BLOCKED_ERROR_CODE = 'lunarshield_auth_failed';
+
+    private LoginThrottle $throttle;
+    private RequestContextInterface $request;
+    private LoginEventRecorder $loginEvents;
 
     public function register(Container $container): void
     {
-        /** @var SettingsRepositoryInterface $settings */
-        $settings = $container->get(SettingsRepositoryInterface::class);
+        /** @var LoginThrottle $throttle */
+        $throttle = $container->get(LoginThrottle::class);
+        /** @var RequestContextInterface $request */
+        $request = $container->get(RequestContextInterface::class);
+        /** @var LoginEventRecorder $loginEvents */
+        $loginEvents = $container->get(LoginEventRecorder::class);
 
-        /** @var RateLimiter $rateLimiter */
-        $rateLimiter = $container->get(RateLimiter::class);
-
-        /** @var IpResolver $ipResolver */
-        $ipResolver = $container->get(IpResolver::class);
-
-        /** @var LoggerInterface $logger */
-        $logger = $container->get(LoggerInterface::class);
-
-        /** @var MetricsRecorder $metricsRecorder */
-        $metricsRecorder = $container->get(MetricsRecorder::class);
-
-        $this->settings = $settings;
-        $this->rateLimiter = $rateLimiter;
-        $this->ipResolver = $ipResolver;
-        $this->logger = $logger;
-        $this->metricsRecorder = $metricsRecorder;
+        $this->throttle = $throttle;
+        $this->request = $request;
+        $this->loginEvents = $loginEvents;
 
         add_filter('authenticate', [$this, 'maybeBlockAuthenticate'], PHP_INT_MAX, 3);
         add_action('wp_login_failed', [$this, 'recordFailedLogin'], 10, 1);
-        add_action('wp_login', [$this, 'recordSuccessfulLogin'], 10, 2);
+        add_filter('application_password_is_api_request', [$this, 'maybeBlockApplicationPassword'], PHP_INT_MAX, 1);
+        add_action('application_password_failed_authentication', [$this, 'recordFailedApplicationPassword'], 10, 1);
     }
 
     public function maybeBlockAuthenticate(mixed $user, string $username, string $password): mixed
     {
-        if (!$this->enabled()) {
+        if (!$this->throttle->isBlocked($this->request->clientIp())) {
             return $user;
         }
 
+        // An empty form post is still refused, but isn't a login attempt worth reporting.
         if ($username !== '' || $password !== '') {
-            $this->metricsRecorder->record('auth.login_attempted');
+            $this->loginEvents->blocked($username, $this->throttle->maxAttempts(), $this->throttle->windowSeconds());
         }
 
-        $ip = $this->ipResolver->resolve();
-        if ($ip === '') {
-            return $user;
-        }
-
-        $key = $this->keyForIp($ip);
-
-        if ($this->rateLimiter->isBlocked($key, $this->maxAttempts(), $this->windowSeconds())) {
-            $this->logger->warning('Rate limiter blocked login attempt', [
-                'ip' => $ip,
-                'key' => $key,
-            ]);
-
-            $this->metricsRecorder->record('auth.rate_limited');
-            $this->metricsRecorder->record('auth.login_blocked');
-
-            return new WP_Error(
-                'lunarshield_auth_failed',
-                __('Login failed. Please try again.', 'lunarshield')
-            );
-        }
-
-        return $user;
+        return new WP_Error(
+            self::BLOCKED_ERROR_CODE,
+            __('Login failed. Please try again.', 'lunarshield')
+        );
     }
 
+    /**
+     * Counts every failure, including refused attempts, so an IP that keeps trying stays blocked
+     * until its window ends.
+     */
     public function recordFailedLogin(string $username): void
     {
-        if (!$this->enabled()) {
+        $this->countFailure();
+    }
+
+    /**
+     * Refuses application passwords from a blocked IP. Core then skips the check altogether, so
+     * a right and a wrong password get the same answer and the block can't confirm a guess.
+     */
+    public function maybeBlockApplicationPassword(mixed $isApiRequest): mixed
+    {
+        if (!$isApiRequest || $this->isXmlRpc() || !$this->throttle->isBlocked($this->request->clientIp())) {
+            return $isApiRequest;
+        }
+
+        $this->loginEvents->blocked($this->request->basicAuthUser(), $this->throttle->maxAttempts(), $this->throttle->windowSeconds(), 'rest');
+
+        return false;
+    }
+
+    public function recordFailedApplicationPassword(mixed $error): void
+    {
+        if (!LoginEventsProvider::isApplicationPasswordGuess($error) || $this->isXmlRpc()) {
             return;
         }
 
-        $ip = $this->ipResolver->resolve();
-        if ($ip === '') {
-            return;
-        }
-
-        $this->rateLimiter->recordFailure($this->keyForIp($ip), $this->windowSeconds());
-        $this->logger->info('Rate limiter recorded failed login', [
-            'ip' => $ip,
-        ]);
-
-        $this->metricsRecorder->record('auth.login_failed');
+        $this->countFailure();
     }
 
-    public function recordSuccessfulLogin(string $userLogin, \WP_User $user): void
+    private function countFailure(): void
     {
-        $this->metricsRecorder->record('auth.login_success');
+        $this->throttle->recordFailure($this->request->clientIp());
     }
 
-    private function enabled(): bool
+    private function isXmlRpc(): bool
     {
-        return (bool) $this->settings->get('rate_limiter_enabled', false);
-    }
-
-    private function maxAttempts(): int
-    {
-        $val = (int) $this->settings->get('rate_limiter_attempts', 5);
-        return max(1, min(50, $val));
-    }
-
-    private function windowSeconds(): int
-    {
-        $val = (int) $this->settings->get('rate_limiter_window_seconds', 300);
-        return max(30, min(86400, $val));
-    }
-
-    private function keyForIp(string $ip): string
-    {
-        return 'lunarshield_rl_' . substr(sha1($ip), 0, 20);
+        return $this->request->channel() === 'xmlrpc';
     }
 }

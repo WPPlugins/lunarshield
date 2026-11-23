@@ -18,6 +18,6 @@ final class AdminReportsProvider implements HookProviderInterface
         $controller = $container->get(ReportsController::class);
 
         add_action('admin_enqueue_scripts', [$controller, 'enqueueAssets']);
-        add_action('admin_post_' . ReportsController::ACTION_RESET, [$controller, 'handlePost']);
+        add_action('admin_post_' . ReportsController::ACTION_UNBLOCK, [$controller, 'handleUnblock']);
     }
 }

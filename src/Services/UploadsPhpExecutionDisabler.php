@@ -84,11 +84,16 @@ final class UploadsPhpExecutionDisabler
     {
         $path = rtrim($uploadsDir, '/') . '/.htaccess';
 
-        if (!$this->fs->fileExists($path) || !$this->fs->isWritable($path)) {
+        if (!$this->fs->fileExists($path)) {
             return true;
         }
 
         $existing = $this->fs->readFile($path);
+        if (!$this->fs->isWritable($path)) {
+            // Fine only if none of our rules are left in it.
+            return !str_contains($existing, self::HT_START);
+        }
+
         $pattern = '/' . preg_quote(self::HT_START, '/') . '.*?' . preg_quote(self::HT_END, '/') . '\s*/s';
 
         $updated = preg_replace($pattern, '', $existing);
@@ -131,11 +136,15 @@ final class UploadsPhpExecutionDisabler
     {
         $path = rtrim($uploadsDir, '/') . '/web.config';
 
-        if (!$this->fs->fileExists($path) || !$this->fs->isWritable($path)) {
+        if (!$this->fs->fileExists($path)) {
             return true;
         }
 
         $existing = $this->fs->readFile($path);
+        if (!$this->fs->isWritable($path)) {
+            return !str_contains($existing, '<!-- BEGIN LunarShield -->');
+        }
+
         $updated = preg_replace('/\s*<!-- BEGIN LunarShield -->.*?<!-- END LunarShield -->\s*/s', "\n", $existing);
 
         if (!is_string($updated) || $updated === $existing) {

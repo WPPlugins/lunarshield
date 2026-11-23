@@ -66,4 +66,12 @@ final class RateLimiter
         $remaining = max(1, $windowSeconds - ($now - $start));
         $this->store->set($key, ['start' => $start, 'count' => $count], $remaining);
     }
+
+    /**
+     * Forget a key's failures (an administrator unblocking an IP).
+     */
+    public function reset(string $key): void
+    {
+        $this->store->delete($key);
+    }
 }

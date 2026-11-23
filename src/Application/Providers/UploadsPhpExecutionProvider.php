@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 
 use MoonBaseOneIT\LunarShield\Application\Contracts\HookProviderInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
+use MoonBaseOneIT\LunarShield\Application\Services\ConfigurationEventRecorder;
 use MoonBaseOneIT\LunarShield\Infrastructure\Container;
 use MoonBaseOneIT\LunarShield\Infrastructure\Settings\WpOptionsSettingsRepository;
 use MoonBaseOneIT\LunarShield\Services\UploadsPhpExecutionDisabler;
@@ -16,6 +17,7 @@ final class UploadsPhpExecutionProvider implements HookProviderInterface
 {
     private SettingsRepositoryInterface $settings;
     private UploadsPhpExecutionDisabler $disabler;
+    private ConfigurationEventRecorder $events;
 
     public function register(Container $container): void
     {
@@ -27,6 +29,10 @@ final class UploadsPhpExecutionProvider implements HookProviderInterface
 
         $this->settings = $settings;
         $this->disabler = $disabler;
+
+        /** @var ConfigurationEventRecorder $events */
+        $events = $container->get(ConfigurationEventRecorder::class);
+        $this->events = $events;
 
         add_action(
             'update_option_' . WpOptionsSettingsRepository::OPTION_KEY,
@@ -65,21 +71,23 @@ final class UploadsPhpExecutionProvider implements HookProviderInterface
         $this->syncUploadsProtectionForState(true);
     }
 
+    /**
+     * Applies or removes the protection files and records the outcome, so a setting that says
+     * "on" while no file could be written (a read-only uploads folder) shows up in Reports.
+     */
     private function syncUploadsProtectionForState(bool $enabled): void
     {
         $uploads = wp_upload_dir();
         $dir = (string) ($uploads['basedir'] ?? '');
 
         if ($dir === '' || !is_dir($dir)) {
+            // Nothing to protect yet; only turning it on counts as a failure.
+            $this->events->uploadsProtectionChanged($enabled, !$enabled);
             return;
         }
 
-        if ($enabled) {
-            $this->disabler->apply($dir);
-            return;
-        }
-
-        $this->disabler->remove($dir);
+        $succeeded = $enabled ? $this->disabler->apply($dir) : $this->disabler->remove($dir);
+        $this->events->uploadsProtectionChanged($enabled, $succeeded);
     }
 
     private function uploadsProtectionEnabledFromSettings(mixed $value): bool
