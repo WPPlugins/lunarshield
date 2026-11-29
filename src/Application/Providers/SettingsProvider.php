@@ -6,17 +6,25 @@ namespace MoonBaseOneIT\LunarShield\Application\Providers;
 
 defined('ABSPATH') || exit;
 
+use MoonBaseOneIT\LunarShield\Application\Contracts\DownloadInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\EventQueryInterface;
+use MoonBaseOneIT\LunarShield\Application\Contracts\EventStreamInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\PersonalDataEventsInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\UserDirectoryInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\RendererInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\RequestContextInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\ServiceProviderInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
+use MoonBaseOneIT\LunarShield\Application\Export\EventExporter;
+use MoonBaseOneIT\LunarShield\Application\Export\ExportFormats;
 use MoonBaseOneIT\LunarShield\Application\Services\ConfigurationEventRecorder;
 use MoonBaseOneIT\LunarShield\Application\Services\LoginThrottle;
 use MoonBaseOneIT\LunarShield\Application\Services\ReportsOverview;
 use MoonBaseOneIT\LunarShield\Controllers\ClientIpSettingsController;
+use MoonBaseOneIT\LunarShield\Controllers\ExportController;
+use MoonBaseOneIT\LunarShield\Controllers\SyslogSettingsController;
+use MoonBaseOneIT\LunarShield\Services\Syslog\SyslogOutbox;
+use MoonBaseOneIT\LunarShield\Services\Syslog\SyslogSender;
 use MoonBaseOneIT\LunarShield\Controllers\PrivacyController;
 use MoonBaseOneIT\LunarShield\Controllers\ReportsController;
 use MoonBaseOneIT\LunarShield\Controllers\SettingsController;
@@ -61,6 +69,17 @@ final class SettingsProvider implements ServiceProviderInterface
         );
 
         $container->bind(
+            SyslogSettingsController::class,
+            static fn (Container $c): object => new SyslogSettingsController(
+                $c->get(SettingsRepositoryInterface::class),
+                $c->get(RendererInterface::class),
+                $c->get(SyslogSender::class),
+                $c->get(ClockInterface::class),
+                $c->get(SyslogOutbox::class)
+            )
+        );
+
+        $container->bind(
             ReportsController::class,
             static fn (Container $c): object => new ReportsController(
                 $c->get(RendererInterface::class),
@@ -81,6 +100,19 @@ final class SettingsProvider implements ServiceProviderInterface
                 $c->get(UserDirectoryInterface::class),
                 $c->get(RequestContextInterface::class),
                 $c->get(SettingsRepositoryInterface::class)
+            )
+        );
+
+        $container->bind(
+            ExportController::class,
+            static fn (Container $c): object => new ExportController(
+                new EventExporter($c->get(EventStreamInterface::class)),
+                ExportFormats::defaults(),
+                $c->get(ConfigurationEventRecorder::class),
+                $c->get(SettingsRepositoryInterface::class),
+                $c->get(ClockInterface::class),
+                $c->get(RequestContextInterface::class),
+                $c->get(DownloadInterface::class)
             )
         );
     }

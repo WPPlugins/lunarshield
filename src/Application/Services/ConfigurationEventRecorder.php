@@ -16,7 +16,8 @@ use MoonBaseOneIT\LunarShield\Infrastructure\Time\ClockInterface;
 /**
  * Records changes to LunarShield's own configuration: one `settings.changed` event per audited
  * setting that changed, `uploads_protection.changed` with what happened on disk, and
- * `ip.unblocked` when an administrator clears an IP's login block.
+ * `ip.unblocked` when an administrator clears an IP's login block, and `events.exported` when one
+ * downloads the events.
  *
  * Only AUDITED_SETTINGS are recorded. Every setting must be in AUDITED_SETTINGS or
  * UNAUDITED_SETTINGS (a test enforces it), so a future secret is never recorded by accident.
@@ -37,6 +38,14 @@ final class ConfigurationEventRecorder
         'trusted_proxies',
         'event_retention_days',
         'anonymize_ips',
+        // Where security events are sent is itself security-relevant; none of these is a secret.
+        'syslog_enabled',
+        'syslog_host',
+        'syslog_port',
+        'syslog_transport',
+        'syslog_facility',
+        'syslog_app_name',
+        'syslog_min_severity',
     ];
 
     /** Settings deliberately never recorded (for example secrets). */
@@ -56,9 +65,14 @@ final class ConfigurationEventRecorder
         }
 
         foreach (self::AUDITED_SETTINGS as $setting) {
-            // A key missing before was filled in by an update, not chosen by anyone.
-            if (!array_key_exists($setting, $old) || !array_key_exists($setting, $new)) {
+            if (!array_key_exists($setting, $new)) {
                 continue;
+            }
+            // Never stored yet (defaults are only written on activation, not on an update): it was
+            // the default. An update filling in the default then records nothing, but the first
+            // real change does.
+            if (!array_key_exists($setting, $old)) {
+                $old[$setting] = WpOptionsSettingsRepository::DEFAULTS[$setting] ?? null;
             }
 
             if (is_array(WpOptionsSettingsRepository::DEFAULTS[$setting] ?? null)) {
@@ -95,6 +109,12 @@ final class ConfigurationEventRecorder
     public function ipUnblocked(string $ip): void
     {
         $this->record(SecurityEventType::IpUnblocked, [], $ip);
+    }
+
+    /** An administrator downloaded the security events (who, in which format, how many). */
+    public function eventsExported(string $format, int $rows): void
+    {
+        $this->record(SecurityEventType::EventsExported, ['format' => $format, 'rows' => $rows]);
     }
 
     /**

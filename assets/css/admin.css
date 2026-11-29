@@ -175,6 +175,15 @@
     width: 260px;
 }
 
+.lunarshield-export {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    margin: 0 0 8px;
+}
+
 /* Focus moves here after the recent events update (for screen readers); no outline on a heading. */
 #recent-events:focus {
     outline: none;
@@ -286,4 +295,11 @@
     .lunarshield-date input[type="date"] {
         flex: 1;
     }
+}
+
+/* Settings tabs: the plain-language line under the tabs. */
+.lunarshield .lunarshield-tab-intro {
+    max-width: 48em;
+    margin: 1em 0 0;
+    font-size: 14px;
 }

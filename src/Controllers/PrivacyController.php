@@ -14,6 +14,7 @@ use MoonBaseOneIT\LunarShield\Application\Events\DataSubject;
 use MoonBaseOneIT\LunarShield\Application\Events\SecurityEvent;
 use MoonBaseOneIT\LunarShield\Application\Services\AnonymizingEventRecorder;
 use MoonBaseOneIT\LunarShield\Application\Services\EventRetention;
+use MoonBaseOneIT\LunarShield\Services\Syslog\SyslogSettings;
 
 /**
  * LunarShield's part of WordPress's privacy tools (Tools → Export / Erase Personal Data, and the
@@ -120,6 +121,9 @@ final class PrivacyController
         }
         if ((bool) $this->settings->get('logging_enabled', false)) {
             $paragraphs[] = __('The type of each event, the IP address and the sign-in method may also be written to the server log, which is kept according to the hosting provider\'s settings.', 'lunarshield');
+        }
+        if (SyslogSettings::config($this->settings->getAll()) !== null) {
+            $paragraphs[] = __('These records are also sent to our security log server shortly after they happen, and kept there according to that server\'s retention settings.', 'lunarshield');
         }
         $paragraphs[] = __('You can ask us for a copy of these records, or ask us to erase them.', 'lunarshield');
 

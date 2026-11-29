@@ -34,6 +34,22 @@ final class EventFilter
         $this->ip = $ip === null ? null : (IpRange::normalize($ip) ?? '');
     }
 
+    /** The same filter, ending at $to at the latest (an export's start, say). */
+    public function until(int $to): self
+    {
+        return new self(
+            $this->types,
+            $this->ip,
+            $this->username,
+            $this->from,
+            $this->to === null ? $to : min($this->to, $to),
+            $this->siteId,
+            $this->channel,
+            $this->ipRange,
+            $this->usernamePrefix
+        );
+    }
+
     public function matches(SecurityEvent $event): bool
     {
         return ($this->types === [] || in_array($event->type, $this->types, true))

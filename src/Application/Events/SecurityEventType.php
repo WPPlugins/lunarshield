@@ -14,6 +14,7 @@ enum SecurityEventType: string
     case IpUnblocked = 'ip.unblocked';
     case SettingsChanged = 'settings.changed';
     case UploadsProtectionChanged = 'uploads_protection.changed';
+    case EventsExported = 'events.exported';
 
     /** A short human name, for the Reports page and the privacy export. */
     public function label(): string
@@ -25,6 +26,7 @@ enum SecurityEventType: string
             self::IpUnblocked => __('IP unblocked', 'lunarshield'),
             self::SettingsChanged => __('Setting changed', 'lunarshield'),
             self::UploadsProtectionChanged => __('Uploads protection changed', 'lunarshield'),
+            self::EventsExported => __('Events exported', 'lunarshield'),
         };
     }
 
@@ -36,7 +38,7 @@ enum SecurityEventType: string
         return match ($this) {
             self::LoginBlocked => 'warning',
             self::LoginSucceeded => 'info',
-            self::LoginFailed, self::IpUnblocked, self::SettingsChanged, self::UploadsProtectionChanged => 'notice',
+            self::LoginFailed, self::IpUnblocked, self::SettingsChanged, self::UploadsProtectionChanged, self::EventsExported => 'notice',
         };
     }
 }

@@ -10,10 +10,6 @@ use MoonBaseOneIT\LunarShield\Application\Contracts\EventQueryInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\RendererInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\RequestContextInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
-use MoonBaseOneIT\LunarShield\Application\Events\EventFilter;
-use MoonBaseOneIT\LunarShield\Application\Events\EventSort;
-use MoonBaseOneIT\LunarShield\Application\Events\SecurityEvent;
-use MoonBaseOneIT\LunarShield\Application\Events\SecurityEventType;
 use MoonBaseOneIT\LunarShield\Application\Services\ConfigurationEventRecorder;
 use MoonBaseOneIT\LunarShield\Application\Services\EventRetention;
 use MoonBaseOneIT\LunarShield\Application\Services\LoginThrottle;
@@ -36,10 +32,9 @@ final class ReportsController
     public const ACTION_UNBLOCK = 'lunarshield_unblock_ip';
     public const PER_PAGE = 50;
 
-    /** Range key => seconds. Ranges longer than the retention period aren't offered. */
-    public const RANGES = ['24h' => 86400, '7d' => 604800, '30d' => 2592000];
+    /** Range key => seconds (see EventListQuery). */
+    public const RANGES = EventListQuery::RANGES;
 
-    private const DEFAULT_RANGE = '7d';
     private const OVERVIEW_TTL = 60;
     private const PARENT_SLUG = 'lunarshield';
     private const PAGE_SLUG = 'lunarshield-reports';
@@ -75,10 +70,14 @@ final class ReportsController
             wp_die(esc_html__('You do not have permission to access this page.', 'lunarshield'));
         }
 
-        $ranges = $this->availableRanges();
-        $range = in_array($this->query('range'), $ranges, true) ? $this->query('range') : $this->defaultRange($ranges);
+        $input = [];
+        foreach (EventListQuery::KEYS as $key) {
+            $input[$key] = $this->query($key);
+        }
         $siteId = $this->request->siteId();
-        $from = $this->clock->now() - self::RANGES[$range];
+        $view = EventListQuery::fromInput($input, $this->clock->now(), wp_timezone(), $this->retentionDays(), $siteId);
+        $range = $view->range;
+        $from = $view->rangeFrom;
 
         $overview = get_transient(self::OVERVIEW_TRANSIENT_PREFIX . $range);
         if (!is_array($overview)) {
@@ -96,23 +95,25 @@ final class ReportsController
             ];
         }, (array) ($overview['top_ips'] ?? []));
 
-        [$filter, $sort, $page, $filters] = $this->eventQuery($from, $siteId);
 
         $this->renderer->render('admin/reports-page.php', [
             'range' => $range,
-            'ranges' => $ranges,
+            'ranges' => $view->ranges,
             'days' => $this->retentionDays(),
             'limiter_enabled' => $this->throttle->enabled(),
             'counts' => $overview['counts'] ?? [],
             'blocked_now' => $this->blockedNow($siteId),
             'top_ips' => $topIps,
             'top_usernames' => $overview['top_usernames'] ?? [],
-            'events' => $this->events->find($filter, $page, self::PER_PAGE, $sort),
-            'filters' => $filters,
+            'events' => $this->events->find($view->filter, $view->page, self::PER_PAGE, $view->sort),
+            'filters' => $view->filters,
             'unblocked' => $this->query('unblocked') === '1',
             'page_url' => admin_url('admin.php?page=' . self::PAGE_SLUG),
             'unblock_url' => admin_url('admin-post.php'),
             'unblock_action' => self::ACTION_UNBLOCK,
+            'export_url' => admin_url('admin-post.php'),
+            'export_action' => ExportController::ACTION,
+            'export_nonce' => wp_create_nonce(ExportController::ACTION),
         ]);
     }
 
@@ -173,26 +174,7 @@ final class ReportsController
         );
     }
 
-    /**
-     * @return list<string>
-     */
-    private function availableRanges(): array
-    {
-        $kept = $this->retentionDays() * 86400;
 
-        return array_values(array_filter(
-            array_keys(self::RANGES),
-            static fn (string $key): bool => $key === '24h' || self::RANGES[$key] <= $kept
-        ));
-    }
-
-    /**
-     * @param list<string> $ranges
-     */
-    private function defaultRange(array $ranges): string
-    {
-        return in_array(self::DEFAULT_RANGE, $ranges, true) ? self::DEFAULT_RANGE : $ranges[0];
-    }
 
     private function retentionDays(): int
     {
@@ -213,71 +195,6 @@ final class ReportsController
         $candidates = $this->overview->ipsWithAttemptsSince($this->clock->now() - $this->throttle->windowSeconds(), $siteId);
 
         return count(array_filter($candidates, $this->throttle->isReportedIpBlocked(...)));
-    }
-
-    /**
-     * The recent-events query from the URL. Unknown values are ignored, and the search box
-     * matches an IP, a CIDR range, or else usernames starting with the text.
-     *
-     * @return array{0: EventFilter, 1: EventSort, 2: int, 3: array<string, string>}
-     */
-    private function eventQuery(int $rangeFrom, int $siteId): array
-    {
-        $type = SecurityEventType::tryFrom($this->query('type'));
-        $channel = in_array($this->query('channel'), SecurityEvent::CHANNELS, true) ? $this->query('channel') : null;
-
-        $search = trim($this->query('s'));
-        $ip = null;
-        $ipRange = null;
-        $usernamePrefix = null;
-        if ($search !== '') {
-            if (IpRange::normalize($search) !== null) {
-                $ip = $search;
-            } elseif (str_contains($search, '/') && ($range = IpRange::fromString($search)) !== null) {
-                $ipRange = $range;
-            } else {
-                $usernamePrefix = mb_substr($search, 0, SecurityEvent::MAX_USERNAME_LENGTH);
-            }
-        }
-
-        $dateFrom = $this->date('date_from');
-        $dateTo = $this->date('date_to');
-        $sort = new EventSort($this->query('orderby'), $this->query('order') === 'asc');
-
-        $filter = new EventFilter(
-            $type !== null ? [$type] : [],
-            $ip,
-            null,
-            $dateFrom?->getTimestamp() ?? $rangeFrom,
-            $dateTo !== null ? $dateTo->modify('+1 day')->getTimestamp() - 1 : null,
-            $siteId,
-            $channel,
-            $ipRange,
-            $usernamePrefix
-        );
-
-        return [$filter, $sort, max(1, (int) $this->query('paged')), [
-            'type' => $type?->value ?? '',
-            'channel' => $channel ?? '',
-            's' => $search,
-            'date_from' => $dateFrom?->format('Y-m-d') ?? '',
-            'date_to' => $dateTo?->format('Y-m-d') ?? '',
-            'orderby' => $sort->column,
-            'order' => $sort->ascending ? 'asc' : 'desc',
-        ]];
-    }
-
-    /** Midnight at the start of a YYYY-MM-DD day in the site's time zone, or null if it isn't a real day. */
-    private function date(string $key): ?\DateTimeImmutable
-    {
-        $value = $this->query($key);
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
-            return null;
-        }
-
-        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value, wp_timezone());
-
-        return $date !== false && $date->format('Y-m-d') === $value ? $date : null;
     }
 
     /** A sanitized string from the page URL, or ''. */

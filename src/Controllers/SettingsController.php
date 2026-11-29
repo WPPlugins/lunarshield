@@ -12,6 +12,7 @@ use MoonBaseOneIT\LunarShield\Infrastructure\Settings\WpOptionsSettingsRepositor
 use MoonBaseOneIT\LunarShield\Controllers\ReportsController;
 use MoonBaseOneIT\LunarShield\Application\Services\EventRetention;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\ClientIpSettings;
+use MoonBaseOneIT\LunarShield\Services\Syslog\SyslogSettings;
 
 
 final class SettingsController
@@ -63,104 +64,104 @@ final class SettingsController
 
         add_settings_section(
             'lunarshield_security_section',
-            'Security Hardening',
+            __('Hardening', 'lunarshield'),
             static fn () => null,
-            self::PAGE_SLUG
+            SettingsTabs::page('hardening')
         );
 
         add_settings_field(
             'hide_wp_version',
-            'Hide WordPress Version',
+            __('Hide your WordPress version', 'lunarshield'),
             [$this, 'renderHideVersionField'],
-            self::PAGE_SLUG,
+            SettingsTabs::page('hardening'),
             'lunarshield_security_section'
         );
 
         add_settings_field(
             'disable_uploads_php_execution',
-            'Disable PHP execution in uploads',
+            __('Block PHP in the uploads folder', 'lunarshield'),
             [$this, 'renderDisableUploadsPhpExecutionField'],
-            self::PAGE_SLUG,
+            SettingsTabs::page('hardening'),
             'lunarshield_security_section'
         );
 
         // Rate Limiter
         add_settings_section(
             'lunarshield_rate_limiter_section',
-            'Rate Limiter',
+            __('Limit login attempts', 'lunarshield'),
             static fn () => null,
-            self::PAGE_SLUG
+            SettingsTabs::page('login')
         );
 
         add_settings_field(
             'rate_limiter_enabled',
-            'Enable Rate Limiter',
+            __('Limit login attempts', 'lunarshield'),
             [$this, 'renderRateLimiterEnabledField'],
-            self::PAGE_SLUG,
+            SettingsTabs::page('login'),
             'lunarshield_rate_limiter_section'
         );
 
         add_settings_field(
             'rate_limiter_attempts',
-            'Max attempts',
+            __('Wrong passwords allowed', 'lunarshield'),
             [$this, 'renderRateLimiterAttemptsField'],
-            self::PAGE_SLUG,
+            SettingsTabs::page('login'),
             'lunarshield_rate_limiter_section'
         );
 
         add_settings_field(
             'rate_limiter_window_seconds',
-            'Window (seconds)',
+            __('Counting period (seconds)', 'lunarshield'),
             [$this, 'renderRateLimiterWindowField'],
-            self::PAGE_SLUG,
+            SettingsTabs::page('login'),
             'lunarshield_rate_limiter_section'
         );
 
         // Logging
         add_settings_section(
             'lunarshield_logging_section',
-            'Logging',
+            __('Server log', 'lunarshield'),
             static fn () => null,
-            self::PAGE_SLUG
+            SettingsTabs::page('logging')
         );
 
         add_settings_field(
             'logging_enabled',
-            'Enable Logging',
+            __('Write events to the server log', 'lunarshield'),
             [$this, 'renderLoggingEnabledField'],
-            self::PAGE_SLUG,
+            SettingsTabs::page('logging'),
             'lunarshield_logging_section'
         );
 
         add_settings_field(
             'logging_level',
-            'Minimum level',
+            __('Which events', 'lunarshield'),
             [$this, 'renderLoggingLevelField'],
-            self::PAGE_SLUG,
+            SettingsTabs::page('logging'),
             'lunarshield_logging_section'
         );
 
         // Reports
         add_settings_section(
             'lunarshield_reports_section',
-            __('Reports', 'lunarshield'),
+            __('Security event history', 'lunarshield'),
             static fn () => null,
-            self::PAGE_SLUG
+            SettingsTabs::page('reports-privacy')
         );
 
         add_settings_field(
             EventRetention::SETTING,
-            __('Keep security events (days)', 'lunarshield'),
+            __('Keep events for (days)', 'lunarshield'),
             [$this, 'renderEventRetentionField'],
-            self::PAGE_SLUG,
+            SettingsTabs::page('reports-privacy'),
             'lunarshield_reports_section'
         );
 
         add_settings_field(
             'anonymize_ips',
-            __('Anonymize IP addresses', 'lunarshield'),
+            __('Shorten IP addresses', 'lunarshield'),
             [$this, 'renderAnonymizeIpsField'],
-            self::PAGE_SLUG,
+            SettingsTabs::page('reports-privacy'),
             'lunarshield_reports_section'
         );
 
@@ -179,6 +180,19 @@ final class SettingsController
         }
 
         $inputArr = is_array($input) ? $input : [];
+
+        // A tab's form sends only that tab's fields (an unticked checkbox sends nothing), so a
+        // save from a tab may change only the settings that tab owns. Without the marker (code or
+        // WP-CLI calling update_option() with the whole state), every setting is validated.
+        $tab = null;
+        if (array_key_exists(SettingsTabs::FIELD, $inputArr)) {
+            $tab = SettingsTabs::known($inputArr[SettingsTabs::FIELD]);
+            unset($inputArr[SettingsTabs::FIELD]);
+            if ($tab === null) {
+                return $current;
+            }
+        }
+        $stored = $current;
 
         $current['hide_wp_version'] =
             isset($inputArr['hide_wp_version']) && (bool) $inputArr['hide_wp_version'];
@@ -223,8 +237,16 @@ final class SettingsController
         $current['anonymize_ips'] = isset($inputArr['anonymize_ips']) && (bool) $inputArr['anonymize_ips'];
 
         $current = array_merge($current, ClientIpSettings::sanitize($inputArr, $current));
+        $current = array_merge($current, SyslogSettings::sanitize($inputArr, $current));
+        unset($current[SettingsTabs::FIELD]);
 
-        return $current;
+        if ($tab === null) {
+            return $current;
+        }
+
+        $owned = array_flip(SettingsTabs::keys($tab));
+
+        return array_merge($stored, array_intersect_key($current, $owned));
     }
 
     public function renderHideVersionField(): void
@@ -235,7 +257,7 @@ final class SettingsController
             'enabled' => (bool) ($state['hide_wp_version'] ?? true),
             'option_key' => WpOptionsSettingsRepository::OPTION_KEY,
             'mode' => 'field_only',
-            'description' => 'Hides WordPress version output (generator meta / feeds) and removes the <code>?ver=</code> query string from enqueued scripts and styles. Note: some caching/CDN setups use <code>?ver=</code> for cache-busting.',
+            'description' => __('Removes the WordPress version number from your pages, so attackers can\'t easily tell which version you run. Recommended: on.', 'lunarshield'),
         ]);
     }
 
@@ -243,7 +265,11 @@ final class SettingsController
     {
         if (!current_user_can(self::CAPABILITY)) {
             wp_die(esc_html__('You do not have permission to access this page.', 'lunarshield'));
+            return;
         }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only: picks which allowlisted tab to show.
+        $tab = SettingsTabs::current(isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : null);
 
         $this->renderer->render('admin/settings-page.php', [
             'mode' => 'page',
@@ -251,6 +277,16 @@ final class SettingsController
             'settings_group' => self::SETTINGS_GROUP,
             'state' => $this->settings->getAll(),
             'option_key' => WpOptionsSettingsRepository::OPTION_KEY,
+            'tab' => $tab,
+            'tab_page' => SettingsTabs::page($tab),
+            'tab_field' => SettingsTabs::FIELD,
+            'intro' => SettingsTabs::intro($tab),
+            'tabs' => array_map(static fn (string $slug): array => [
+                'slug' => $slug,
+                'label' => SettingsTabs::label($slug),
+                'url' => add_query_arg(['tab' => $slug], admin_url('admin.php?page=' . self::PAGE_SLUG)),
+                'current' => $slug === $tab,
+            ], SettingsTabs::slugs()),
         ]);
     }
 
@@ -278,7 +314,7 @@ final class SettingsController
             'enabled' => (bool) ($state['disable_uploads_php_execution'] ?? false),
             'option_key' => WpOptionsSettingsRepository::OPTION_KEY,
             'mode' => 'field_only',
-            'description' => 'Attempts to block PHP execution in /wp-content/uploads by writing .htaccess (Apache/LiteSpeed) and web.config (IIS). Nginx requires a server rule.',
+            'description' => __('Stops PHP files in your uploads folder from running. Attackers who manage to upload a file often try to run it from there. Recommended: on. Works on Apache, LiteSpeed and IIS servers; on Nginx, your host has to add a rule (see Help).', 'lunarshield'),
         ]);
     }
 
@@ -292,7 +328,7 @@ final class SettingsController
             'field' => 'rate_limiter_enabled',
             'enabled' => (bool) ($state['rate_limiter_enabled'] ?? false),
             'option_key' => WpOptionsSettingsRepository::OPTION_KEY,
-            'description' => 'Blocks login attempts after repeated failures from the same IP. More secure mode: counters do not reset on successful login.',
+            'description' => __('Pauses logins from an address that gets the password wrong too many times, which stops password-guessing bots. Recommended: on. The pause ends by itself, and you can lift it early from the Reports page.', 'lunarshield'),
         ]);
     }
 
@@ -308,7 +344,7 @@ final class SettingsController
             'min' => 1,
             'max' => 50,
             'option_key' => WpOptionsSettingsRepository::OPTION_KEY,
-            'description' => 'Number of failed attempts allowed within the window.',
+            'description' => __('How many failed logins an address gets before it is paused. Recommended: 5. Lower is stricter; raise it if your users often mistype.', 'lunarshield'),
         ]);
     }
 
@@ -324,7 +360,7 @@ final class SettingsController
             'min' => EventRetention::MIN_DAYS,
             'max' => EventRetention::MAX_DAYS,
             'option_key' => WpOptionsSettingsRepository::OPTION_KEY,
-            'description' => __('How long to keep security events (failed, blocked and successful logins). Older events are deleted daily.', 'lunarshield'),
+            'description' => __('How long LunarShield keeps its record of logins and setting changes for the Reports page. Older events are deleted daily. Recommended: 30.', 'lunarshield'),
         ]);
     }
 
@@ -338,7 +374,7 @@ final class SettingsController
             'field' => 'anonymize_ips',
             'enabled' => (bool) ($state['anonymize_ips'] ?? false),
             'option_key' => WpOptionsSettingsRepository::OPTION_KEY,
-            'description' => __('Store and log shortened IP addresses: the last part of an IPv4 address and most of an IPv6 address are removed (203.0.113.77 becomes 203.0.113.0). Reports then show networks instead of single visitors, and Unblock clears every blocked address in that network. Blocking still uses the full address. Events recorded before you turn this on keep their full IP until retention removes them.', 'lunarshield'),
+            'description' => __('Saves addresses without their last part (203.0.113.77 becomes 203.0.113.0), so stored events no longer point to one person. Turn on if your privacy policy or local law asks for it. Blocking still uses the full address.', 'lunarshield'),
         ]);
     }
 
@@ -354,7 +390,7 @@ final class SettingsController
             'min' => 30,
             'max' => 86400,
             'option_key' => WpOptionsSettingsRepository::OPTION_KEY,
-            'description' => 'Time window for counting failed attempts (in seconds).',
+            'description' => __('How long failed logins are counted, starting from the first one. An address that reaches the limit stays paused until this period ends. Recommended: 300 (5 minutes).', 'lunarshield'),
         ]);
     }
 
@@ -368,7 +404,7 @@ final class SettingsController
             'field' => 'logging_enabled',
             'enabled' => (bool) ($state['logging_enabled'] ?? false),
             'option_key' => WpOptionsSettingsRepository::OPTION_KEY,
-            'description' => 'When enabled, LunarShield will write security events to the system log (PSR-3).',
+            'description' => __('Adds security events to your server\'s PHP error log, where your host or monitoring tools can pick them up. Optional: most sites can leave this off.', 'lunarshield'),
         ]);
     }
 
@@ -380,22 +416,28 @@ final class SettingsController
             'mode' => 'field_only',
             'type' => 'select',
             'field' => 'logging_level',
-            'value' => (string) ($state['logging_level'] ?? 'warning'),
+            'value' => self::loggingChoice((string) ($state['logging_level'] ?? 'warning')),
+            // Events only use info, notice and warning; any PSR-3 level stays valid when stored.
             'options' => [
-                'debug' => 'Debug',
-                'info' => 'Info',
-                'notice' => 'Notice',
-                'warning' => 'Warning',
-                'error' => 'Error',
-                'critical' => 'Critical',
-                'alert' => 'Alert',
-                'emergency' => 'Emergency',
+                'info' => __('Everything, including successful logins', 'lunarshield'),
+                'notice' => __('Failed logins, blocks and setting changes', 'lunarshield'),
+                'warning' => __('Blocked logins only (recommended)', 'lunarshield'),
             ],
             'option_key' => WpOptionsSettingsRepository::OPTION_KEY,
-            'description' => 'Minimum level to write to the system log.',
+            'description' => __('Problems LunarShield runs into are always included.', 'lunarshield'),
         ]);
     }
 
-
-
+    /**
+     * The "Which events" choice closest to a stored PSR-3 level: below info shows as everything,
+     * above warning (or unknown) as blocked logins only.
+     */
+    private static function loggingChoice(string $level): string
+    {
+        return match ($level) {
+            'debug', 'info' => 'info',
+            'notice' => 'notice',
+            default => 'warning',
+        };
+    }
 }

@@ -4,7 +4,7 @@ Tags: security, hardening, login, rate-limiter
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.3
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,7 +17,9 @@ LunarShield helps site administrators reduce common attack surfaces with a focus
 * Login rate limiting for the login form, XML-RPC and REST API application passwords
 * A Reports page: who is attacking (top IPs and targeted usernames), what is blocked right now with one-click Unblock, and every security event with search, filters and sorting
 * Correct visitor IPs behind Cloudflare, load balancers and reverse proxies
-* Privacy built in: retention period, optional IP anonymization, personal data export and erasure, and suggested privacy policy text
+* Export security events as CSV or JSON, and send them to your own syslog server or SIEM (UDP, TCP or encrypted TLS)
+* Privacy built in: retention period, optional IP shortening, personal data export and erasure, and suggested privacy policy text
+* Settings in plain language, grouped into tabs, with a Help tab that explains each one
 * Uploads directory PHP execution protection
 * Optional WordPress version hiding
 
@@ -35,7 +37,7 @@ No. End users can install and configure LunarShield from WordPress admin.
 
 = My site is behind Cloudflare or a proxy. What should I set? =
 
-Go to LunarShield → Settings → Client IP detection. The "Detected IP" row shows the address your
+Go to LunarShield → Settings → Visitor IP. The "Detected IP" row shows the address your
 request came from and the address LunarShield uses for you. If your site uses Cloudflare's proxy
 (orange cloud), click "Use Cloudflare settings". For your own load balancer or reverse proxy, choose
 the header it sets (usually X-Forwarded-For) and add its IP addresses under "Trusted proxies".
@@ -44,11 +46,11 @@ their address. Leave the default if your site is not behind a proxy.
 
 = Does LunarShield contact any outside service? =
 
-Only if you turn on "Update Cloudflare ranges" (off by default). See External services below.
+Only if you turn on "Update Cloudflare ranges" or remote syslog. Both are off by default. See External services below.
 
 = What personal data does LunarShield store? =
 
-For each login attempt (successful, failed or blocked) LunarShield records the time, the IP address, the username or email entered, the browser's user agent and the sign-in method, to protect your site and power the Reports page. Passwords are never stored. Records are deleted after the retention period (Settings → Reports, 30 days by default). Turn on "Anonymize IP addresses" to store shortened IPs (203.0.113.77 becomes 203.0.113.0); blocking still uses the full address. LunarShield adds suggested text to Settings → Privacy → Policy Guide, and works with Tools → Export Personal Data and Erase Personal Data. Erasing blanks a person's IP, username and browser on their events but keeps the events, so attack counts stay right.
+For each login attempt (successful, failed or blocked) LunarShield records the time, the IP address, the username or email entered, the browser's user agent and the sign-in method, to protect your site and power the Reports page. Passwords are never stored. Records are deleted after the retention period (Settings → Reports & privacy, 30 days by default). Turn on "Shorten IP addresses" to store shortened IPs (203.0.113.77 becomes 203.0.113.0); blocking still uses the full address. LunarShield adds suggested text to Settings → Privacy → Policy Guide, and works with Tools → Export Personal Data and Erase Personal Data. Erasing blanks a person's IP, username and browser on their events but keeps the events, so attack counts stay right.
 
 = Is this multisite compatible? =
 
@@ -60,11 +62,26 @@ LunarShield works without contacting any outside service. One optional setting u
 
 * **What:** Cloudflare's list of its own IP address ranges, from `https://api.cloudflare.com/client/v4/ips`.
 * **Why:** so that, when "Trust Cloudflare" is on, a range Cloudflare adds is recognised before the next LunarShield update. Without it, LunarShield uses the list bundled with the plugin.
-* **When:** once a week, only while both "Trust Cloudflare" and "Update Cloudflare ranges" are turned on under LunarShield → Settings → Client IP detection. Both are off by default.
+* **When:** once a week, only while both "Trust Cloudflare" and "Update Cloudflare ranges" are turned on under LunarShield → Settings → Visitor IP. Both are off by default.
 * **What is sent:** a plain request for the list, with the user agent `LunarShield/<version>`. No information about your site, its visitors or its users is sent. As with any web request, Cloudflare sees your server's IP address.
 * Cloudflare's [terms of use](https://www.cloudflare.com/website-terms/) and [privacy policy](https://www.cloudflare.com/privacypolicy/).
 
+LunarShield can also send security events to a syslog server you choose (your own server or SIEM, not a service run by LunarShield):
+
+* **What:** the server you enter under LunarShield → Settings → Logging → Remote syslog.
+* **Why:** so your security events reach your own log monitoring as they happen.
+* **When:** only while "Send events to a syslog server" is turned on and a server is entered. It is off by default. "Send test event" sends one test message with no personal data.
+* **What is sent:** each security event, in the standard RFC 5424 format: the time, the event type, the IP address (shortened if "Shorten IP addresses" is on), the username tried, the user ID, the sign-in method, the browser's user agent and your site's host name. Passwords are never sent. Choose TLS (encrypted, and the server's certificate is checked) whenever your server supports it; TCP and UDP are not encrypted, so use them only when the server is on a private network or VPN. Events are sent within moments of happening, after the page has loaded, and retried every 15 minutes while the server can't be reached. The server keeps these events under its own retention settings.
+
 == Changelog ==
+
+= 1.2.0 =
+
+* New: Export security events as CSV or JSON from the Reports page, for the current search and filters.
+* New: Send security events to your own syslog server or SIEM in the standard RFC 5424 format, over UDP, TCP or encrypted TLS (the server's certificate is always checked). Events are sent after the page has loaded and retried while the server is down, so logins never wait. Off by default; "Send test event" checks the connection.
+* New: The settings page is grouped into tabs (Login protection, Visitor IP, Hardening, Reports & privacy, Logging). Every option is explained in plain language with a recommendation, and the Help tab (top right) has the details.
+* Changed: "Which events" for the server log offers three plain choices instead of eight log levels. Your current setting keeps working.
+* Fix: "Settings saved." now shows after saving the settings page.
 
 = 1.1.0 =
 
@@ -92,6 +109,10 @@ LunarShield works without contacting any outside service. One optional setting u
 * Initial stable release.
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+
+Export events as CSV or JSON, send them to your own syslog server (UDP, TCP or TLS), and a clearer settings page with tabs and plain-language help.
 
 = 1.1.0 =
 

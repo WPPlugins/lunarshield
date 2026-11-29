@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticIniteb605102f24ef1d0938cd81525605b16
+class ComposerStaticInitfcf8087007438cb600ae504486a78fb1
 {
     public static $prefixLengthsPsr4 = array (
         'P' =>
@@ -30,26 +30,37 @@ class ComposerStaticIniteb605102f24ef1d0938cd81525605b16
 
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
+        'MoonBaseOneIT\\LunarShield\\Application\\Contracts\\DownloadInterface' => __DIR__ . '/../..' . '/src/Application/Contracts/DownloadInterface.php',
+        'MoonBaseOneIT\\LunarShield\\Application\\Contracts\\EventOutboxInterface' => __DIR__ . '/../..' . '/src/Application/Contracts/EventOutboxInterface.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Contracts\\EventQueryInterface' => __DIR__ . '/../..' . '/src/Application/Contracts/EventQueryInterface.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Contracts\\EventRecorderInterface' => __DIR__ . '/../..' . '/src/Application/Contracts/EventRecorderInterface.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Contracts\\EventSinkInterface' => __DIR__ . '/../..' . '/src/Application/Contracts/EventSinkInterface.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Contracts\\EventStatsInterface' => __DIR__ . '/../..' . '/src/Application/Contracts/EventStatsInterface.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Contracts\\EventStoreInterface' => __DIR__ . '/../..' . '/src/Application/Contracts/EventStoreInterface.php',
+        'MoonBaseOneIT\\LunarShield\\Application\\Contracts\\EventStreamInterface' => __DIR__ . '/../..' . '/src/Application/Contracts/EventStreamInterface.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Contracts\\HookProviderInterface' => __DIR__ . '/../..' . '/src/Application/Contracts/HookProviderInterface.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Contracts\\PersonalDataEventsInterface' => __DIR__ . '/../..' . '/src/Application/Contracts/PersonalDataEventsInterface.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Contracts\\RendererInterface' => __DIR__ . '/../..' . '/src/Application/Contracts/RendererInterface.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Contracts\\RequestContextInterface' => __DIR__ . '/../..' . '/src/Application/Contracts/RequestContextInterface.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Contracts\\ServiceProviderInterface' => __DIR__ . '/../..' . '/src/Application/Contracts/ServiceProviderInterface.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Contracts\\SettingsRepositoryInterface' => __DIR__ . '/../..' . '/src/Application/Contracts/SettingsRepositoryInterface.php',
+        'MoonBaseOneIT\\LunarShield\\Application\\Contracts\\SyslogDeliveryStoreInterface' => __DIR__ . '/../..' . '/src/Application/Contracts/SyslogDeliveryStoreInterface.php',
+        'MoonBaseOneIT\\LunarShield\\Application\\Contracts\\SyslogTransportInterface' => __DIR__ . '/../..' . '/src/Application/Contracts/SyslogTransportInterface.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Contracts\\UserDirectoryInterface' => __DIR__ . '/../..' . '/src/Application/Contracts/UserDirectoryInterface.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Events\\DataSubject' => __DIR__ . '/../..' . '/src/Application/Events/DataSubject.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Events\\EventFilter' => __DIR__ . '/../..' . '/src/Application/Events/EventFilter.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Events\\EventPage' => __DIR__ . '/../..' . '/src/Application/Events/EventPage.php',
+        'MoonBaseOneIT\\LunarShield\\Application\\Events\\EventRecord' => __DIR__ . '/../..' . '/src/Application/Events/EventRecord.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Events\\EventSort' => __DIR__ . '/../..' . '/src/Application/Events/EventSort.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Events\\IpActivity' => __DIR__ . '/../..' . '/src/Application/Events/IpActivity.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Events\\SecurityEvent' => __DIR__ . '/../..' . '/src/Application/Events/SecurityEvent.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Events\\SecurityEventType' => __DIR__ . '/../..' . '/src/Application/Events/SecurityEventType.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Events\\UsernameActivity' => __DIR__ . '/../..' . '/src/Application/Events/UsernameActivity.php',
+        'MoonBaseOneIT\\LunarShield\\Application\\Export\\CsvExportFormat' => __DIR__ . '/../..' . '/src/Application/Export/CsvExportFormat.php',
+        'MoonBaseOneIT\\LunarShield\\Application\\Export\\EventExporter' => __DIR__ . '/../..' . '/src/Application/Export/EventExporter.php',
+        'MoonBaseOneIT\\LunarShield\\Application\\Export\\ExportFormatInterface' => __DIR__ . '/../..' . '/src/Application/Export/ExportFormatInterface.php',
+        'MoonBaseOneIT\\LunarShield\\Application\\Export\\ExportFormats' => __DIR__ . '/../..' . '/src/Application/Export/ExportFormats.php',
+        'MoonBaseOneIT\\LunarShield\\Application\\Export\\JsonExportFormat' => __DIR__ . '/../..' . '/src/Application/Export/JsonExportFormat.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Kernel' => __DIR__ . '/../..' . '/src/Application/Kernel.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Providers\\ActivationProvider' => __DIR__ . '/../..' . '/src/Application/Providers/ActivationProvider.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Providers\\AdminReportsProvider' => __DIR__ . '/../..' . '/src/Application/Providers/AdminReportsProvider.php',
@@ -65,6 +76,7 @@ class ComposerStaticIniteb605102f24ef1d0938cd81525605b16
         'MoonBaseOneIT\\LunarShield\\Application\\Providers\\RateLimiterProvider' => __DIR__ . '/../..' . '/src/Application/Providers/RateLimiterProvider.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Providers\\SettingsAuditProvider' => __DIR__ . '/../..' . '/src/Application/Providers/SettingsAuditProvider.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Providers\\SettingsProvider' => __DIR__ . '/../..' . '/src/Application/Providers/SettingsProvider.php',
+        'MoonBaseOneIT\\LunarShield\\Application\\Providers\\SyslogDeliveryProvider' => __DIR__ . '/../..' . '/src/Application/Providers/SyslogDeliveryProvider.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Providers\\UploadsPhpExecutionProvider' => __DIR__ . '/../..' . '/src/Application/Providers/UploadsPhpExecutionProvider.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Services\\AnonymizingEventRecorder' => __DIR__ . '/../..' . '/src/Application/Services/AnonymizingEventRecorder.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Services\\ConfigurationEventRecorder' => __DIR__ . '/../..' . '/src/Application/Services/ConfigurationEventRecorder.php',
@@ -74,9 +86,14 @@ class ComposerStaticIniteb605102f24ef1d0938cd81525605b16
         'MoonBaseOneIT\\LunarShield\\Application\\Services\\ReportsOverview' => __DIR__ . '/../..' . '/src/Application/Services/ReportsOverview.php',
         'MoonBaseOneIT\\LunarShield\\Application\\Services\\SecurityEventDispatcher' => __DIR__ . '/../..' . '/src/Application/Services/SecurityEventDispatcher.php',
         'MoonBaseOneIT\\LunarShield\\Controllers\\ClientIpSettingsController' => __DIR__ . '/../..' . '/src/Controllers/ClientIpSettingsController.php',
+        'MoonBaseOneIT\\LunarShield\\Controllers\\EventListQuery' => __DIR__ . '/../..' . '/src/Controllers/EventListQuery.php',
+        'MoonBaseOneIT\\LunarShield\\Controllers\\ExportController' => __DIR__ . '/../..' . '/src/Controllers/ExportController.php',
         'MoonBaseOneIT\\LunarShield\\Controllers\\PrivacyController' => __DIR__ . '/../..' . '/src/Controllers/PrivacyController.php',
         'MoonBaseOneIT\\LunarShield\\Controllers\\ReportsController' => __DIR__ . '/../..' . '/src/Controllers/ReportsController.php',
         'MoonBaseOneIT\\LunarShield\\Controllers\\SettingsController' => __DIR__ . '/../..' . '/src/Controllers/SettingsController.php',
+        'MoonBaseOneIT\\LunarShield\\Controllers\\SettingsHelp' => __DIR__ . '/../..' . '/src/Controllers/SettingsHelp.php',
+        'MoonBaseOneIT\\LunarShield\\Controllers\\SettingsTabs' => __DIR__ . '/../..' . '/src/Controllers/SettingsTabs.php',
+        'MoonBaseOneIT\\LunarShield\\Controllers\\SyslogSettingsController' => __DIR__ . '/../..' . '/src/Controllers/SyslogSettingsController.php',
         'MoonBaseOneIT\\LunarShield\\Infrastructure\\ClientIp\\CloudflareRangesStoreInterface' => __DIR__ . '/../..' . '/src/Infrastructure/ClientIp/CloudflareRangesStoreInterface.php',
         'MoonBaseOneIT\\LunarShield\\Infrastructure\\ClientIp\\WpOptionCloudflareRangesStore' => __DIR__ . '/../..' . '/src/Infrastructure/ClientIp/WpOptionCloudflareRangesStore.php',
         'MoonBaseOneIT\\LunarShield\\Infrastructure\\Container' => __DIR__ . '/../..' . '/src/Infrastructure/Container.php',
@@ -90,6 +107,7 @@ class ComposerStaticIniteb605102f24ef1d0938cd81525605b16
         'MoonBaseOneIT\\LunarShield\\Infrastructure\\Events\\WpdbEventRepository' => __DIR__ . '/../..' . '/src/Infrastructure/Events/WpdbEventRepository.php',
         'MoonBaseOneIT\\LunarShield\\Infrastructure\\FileSystem\\LocalFileSystem' => __DIR__ . '/../..' . '/src/Infrastructure/FileSystem/LocalFileSystem.php',
         'MoonBaseOneIT\\LunarShield\\Infrastructure\\Http\\HttpRequestFailed' => __DIR__ . '/../..' . '/src/Infrastructure/Http/HttpRequestFailed.php',
+        'MoonBaseOneIT\\LunarShield\\Infrastructure\\Http\\WpDownload' => __DIR__ . '/../..' . '/src/Infrastructure/Http/WpDownload.php',
         'MoonBaseOneIT\\LunarShield\\Infrastructure\\Http\\WpHttpClient' => __DIR__ . '/../..' . '/src/Infrastructure/Http/WpHttpClient.php',
         'MoonBaseOneIT\\LunarShield\\Infrastructure\\Http\\WpRequestContext' => __DIR__ . '/../..' . '/src/Infrastructure/Http/WpRequestContext.php',
         'MoonBaseOneIT\\LunarShield\\Infrastructure\\Logging\\ErrorLogWriterInterface' => __DIR__ . '/../..' . '/src/Infrastructure/Logging/ErrorLogWriterInterface.php',
@@ -100,6 +118,8 @@ class ComposerStaticIniteb605102f24ef1d0938cd81525605b16
         'MoonBaseOneIT\\LunarShield\\Infrastructure\\RateLimit\\TransientRateLimitStore' => __DIR__ . '/../..' . '/src/Infrastructure/RateLimit/TransientRateLimitStore.php',
         'MoonBaseOneIT\\LunarShield\\Infrastructure\\Renderer\\PhpRenderer' => __DIR__ . '/../..' . '/src/Infrastructure/Renderer/PhpRenderer.php',
         'MoonBaseOneIT\\LunarShield\\Infrastructure\\Settings\\WpOptionsSettingsRepository' => __DIR__ . '/../..' . '/src/Infrastructure/Settings/WpOptionsSettingsRepository.php',
+        'MoonBaseOneIT\\LunarShield\\Infrastructure\\Syslog\\SocketSyslogTransport' => __DIR__ . '/../..' . '/src/Infrastructure/Syslog/SocketSyslogTransport.php',
+        'MoonBaseOneIT\\LunarShield\\Infrastructure\\Syslog\\WpOptionSyslogDeliveryStore' => __DIR__ . '/../..' . '/src/Infrastructure/Syslog/WpOptionSyslogDeliveryStore.php',
         'MoonBaseOneIT\\LunarShield\\Infrastructure\\Time\\ClockInterface' => __DIR__ . '/../..' . '/src/Infrastructure/Time/ClockInterface.php',
         'MoonBaseOneIT\\LunarShield\\Infrastructure\\Time\\SystemClock' => __DIR__ . '/../..' . '/src/Infrastructure/Time/SystemClock.php',
         'MoonBaseOneIT\\LunarShield\\Infrastructure\\Users\\WpUserDirectory' => __DIR__ . '/../..' . '/src/Infrastructure/Users/WpUserDirectory.php',
@@ -114,6 +134,14 @@ class ComposerStaticIniteb605102f24ef1d0938cd81525605b16
         'MoonBaseOneIT\\LunarShield\\Services\\ClientIp\\IpRange' => __DIR__ . '/../..' . '/src/Services/ClientIp/IpRange.php',
         'MoonBaseOneIT\\LunarShield\\Services\\IpResolver' => __DIR__ . '/../..' . '/src/Services/IpResolver.php',
         'MoonBaseOneIT\\LunarShield\\Services\\RateLimiter' => __DIR__ . '/../..' . '/src/Services/RateLimiter.php',
+        'MoonBaseOneIT\\LunarShield\\Services\\Syslog\\RemoteSyslogSink' => __DIR__ . '/../..' . '/src/Services/Syslog/RemoteSyslogSink.php',
+        'MoonBaseOneIT\\LunarShield\\Services\\Syslog\\Rfc5424Formatter' => __DIR__ . '/../..' . '/src/Services/Syslog/Rfc5424Formatter.php',
+        'MoonBaseOneIT\\LunarShield\\Services\\Syslog\\SyslogConfig' => __DIR__ . '/../..' . '/src/Services/Syslog/SyslogConfig.php',
+        'MoonBaseOneIT\\LunarShield\\Services\\Syslog\\SyslogDeliveryFailed' => __DIR__ . '/../..' . '/src/Services/Syslog/SyslogDeliveryFailed.php',
+        'MoonBaseOneIT\\LunarShield\\Services\\Syslog\\SyslogDeliveryState' => __DIR__ . '/../..' . '/src/Services/Syslog/SyslogDeliveryState.php',
+        'MoonBaseOneIT\\LunarShield\\Services\\Syslog\\SyslogOutbox' => __DIR__ . '/../..' . '/src/Services/Syslog/SyslogOutbox.php',
+        'MoonBaseOneIT\\LunarShield\\Services\\Syslog\\SyslogSender' => __DIR__ . '/../..' . '/src/Services/Syslog/SyslogSender.php',
+        'MoonBaseOneIT\\LunarShield\\Services\\Syslog\\SyslogSettings' => __DIR__ . '/../..' . '/src/Services/Syslog/SyslogSettings.php',
         'MoonBaseOneIT\\LunarShield\\Services\\UploadsPhpExecutionDisabler' => __DIR__ . '/../..' . '/src/Services/UploadsPhpExecutionDisabler.php',
         'Psr\\Log\\AbstractLogger' => __DIR__ . '/..' . '/psr/log/src/AbstractLogger.php',
         'Psr\\Log\\InvalidArgumentException' => __DIR__ . '/..' . '/psr/log/src/InvalidArgumentException.php',
@@ -128,9 +156,9 @@ class ComposerStaticIniteb605102f24ef1d0938cd81525605b16
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticIniteb605102f24ef1d0938cd81525605b16::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticIniteb605102f24ef1d0938cd81525605b16::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticIniteb605102f24ef1d0938cd81525605b16::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitfcf8087007438cb600ae504486a78fb1::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitfcf8087007438cb600ae504486a78fb1::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInitfcf8087007438cb600ae504486a78fb1::$classMap;
 
         }, null, ClassLoader::class);
     }

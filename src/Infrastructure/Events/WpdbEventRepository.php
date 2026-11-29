@@ -6,9 +6,11 @@ namespace MoonBaseOneIT\LunarShield\Infrastructure\Events;
 
 defined('ABSPATH') || exit;
 
+use MoonBaseOneIT\LunarShield\Application\Contracts\EventOutboxInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\EventQueryInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\EventStatsInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\EventStoreInterface;
+use MoonBaseOneIT\LunarShield\Application\Contracts\EventStreamInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\PersonalDataEventsInterface;
 use MoonBaseOneIT\LunarShield\Application\Events\DataSubject;
 use MoonBaseOneIT\LunarShield\Application\Events\EventFilter;
@@ -36,9 +38,15 @@ use MoonBaseOneIT\LunarShield\Infrastructure\Database\EventsTable;
  *   can't break the list or make the total disagree with the rows returned.
  */
 // phpcs:disable WordPress.DB.DirectDatabaseQuery -- the plugin's own table; no core API covers it, and results change on every login attempt, so object caching would only serve stale data.
-final class WpdbEventRepository implements EventStoreInterface, EventQueryInterface, EventStatsInterface, PersonalDataEventsInterface
+final class WpdbEventRepository implements EventStoreInterface, EventQueryInterface, EventStatsInterface, PersonalDataEventsInterface, EventStreamInterface, EventOutboxInterface
 {
     private const DATETIME = 'Y-m-d H:i:s';
+
+    /**
+     * Passed for "no site filter" in `(%d = 0 OR site_id = %d)`: site IDs start at 1. Once
+     * prepared, MySQL drops the constant `0 = 0` or `0 = 1` part, so the site index still applies.
+     */
+    private const ALL_SITES = 0;
 
     public function __construct(private readonly \wpdb $wpdb, private readonly EventsTable $table)
     {
@@ -79,16 +87,15 @@ final class WpdbEventRepository implements EventStoreInterface, EventQueryInterf
 
     public function purgeOlderThan(int $cutoff, int $limit, ?int $siteId = null): int
     {
-        [$site, $siteArgs] = $this->siteClause($siteId);
         $wpdb = $this->wpdb;
 
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- built only from fixed fragments and placeholders, every value passed to prepare(); the scanner can't follow a built string or spread arguments.
         return (int) $wpdb->query($wpdb->prepare(
-            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $site is a fixed fragment from siteClause().
-            "DELETE FROM %i WHERE occurred_at < %s{$site} ORDER BY occurred_at, id LIMIT %d",
+            'DELETE FROM %i WHERE occurred_at < %s AND (%d = 0 OR site_id = %d) ORDER BY occurred_at, id LIMIT %d',
             $this->table->name(),
             gmdate(self::DATETIME, max(0, $cutoff)),
-            ...[...$siteArgs, max(0, $limit)]
+            $siteId ?? self::ALL_SITES,
+            $siteId ?? self::ALL_SITES,
+            max(0, $limit)
         ));
     }
 
@@ -99,14 +106,13 @@ final class WpdbEventRepository implements EventStoreInterface, EventQueryInterf
             return 0;
         }
 
-        [$site, $siteArgs] = $this->siteClause($siteId);
         $wpdb = $this->wpdb;
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- built only from fixed fragments and placeholders, every value passed to prepare(); the scanner can't follow a built string or spread arguments.
         $ids = array_map('intval', (array) $wpdb->get_col($wpdb->prepare(
-            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $site is a fixed fragment from siteClause().
-            "SELECT id FROM %i WHERE 1 = 1{$site} ORDER BY occurred_at, id LIMIT %d",
+            'SELECT id FROM %i WHERE (%d = 0 OR site_id = %d) ORDER BY occurred_at, id LIMIT %d',
             $this->table->name(),
-            ...[...$siteArgs, $excess]
+            $siteId ?? self::ALL_SITES,
+            $siteId ?? self::ALL_SITES,
+            $excess
         )));
         if ($ids === []) {
             return 0;
@@ -122,26 +128,14 @@ final class WpdbEventRepository implements EventStoreInterface, EventQueryInterf
 
     public function count(?int $siteId = null): int
     {
-        [$site, $siteArgs] = $this->siteClause($siteId);
         $wpdb = $this->wpdb;
 
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- built only from fixed fragments and placeholders, every value passed to prepare(); the scanner can't follow a built string or spread arguments.
         return (int) $wpdb->get_var($wpdb->prepare(
-            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $site is a fixed fragment from siteClause().
-            "SELECT COUNT(*) FROM %i WHERE 1 = 1{$site}",
+            'SELECT COUNT(*) FROM %i WHERE (%d = 0 OR site_id = %d)',
             $this->table->name(),
-            ...$siteArgs
+            $siteId ?? self::ALL_SITES,
+            $siteId ?? self::ALL_SITES
         ));
-    }
-
-    /**
-     * " AND site_id = %d" for one site, nothing for every site.
-     *
-     * @return array{0: string, 1: list<int>}
-     */
-    private function siteClause(?int $siteId): array
-    {
-        return $siteId === null ? ['', []] : [' AND site_id = %d', [$siteId]];
     }
 
     /** EventSort column => ORDER BY expression (IPv4's 4 bytes sort before IPv6's 16). */
@@ -178,27 +172,104 @@ final class WpdbEventRepository implements EventStoreInterface, EventQueryInterf
         return new EventPage(array_values(array_filter(array_map($this->toEvent(...), $rows))), $total, $page, $perPage);
     }
 
+    public function latestId(int $siteId): int
+    {
+        $wpdb = $this->wpdb;
+
+        return (int) $wpdb->get_var($wpdb->prepare('SELECT MAX(id) FROM %i WHERE site_id = %d', $this->table->name(), $siteId));
+    }
+
+    public function after(int $afterId, int $siteId, int $limit): array
+    {
+        $wpdb = $this->wpdb;
+        $rows = (array) $wpdb->get_results($wpdb->prepare(
+            'SELECT id, site_id, occurred_at, type, HEX(ip) AS ip_hex, username, user_id, user_agent, channel, context FROM %i WHERE id > %d AND site_id = %d ORDER BY id ASC LIMIT %d',
+            $this->table->name(),
+            $afterId,
+            $siteId,
+            max(1, min(self::MAX_PER_PAGE * 10, $limit))
+        ), ARRAY_A);
+
+        $events = [];
+        $lastId = $afterId;
+        foreach ($rows as $row) {
+            $lastId = (int) $row['id'];
+            $event = $this->toEvent($row);
+            if ($event !== null) {
+                $events[] = $event;
+            }
+        }
+
+        return ['events' => $events, 'lastId' => $lastId];
+    }
+
+    public function countAfter(int $afterId, int $siteId): int
+    {
+        $wpdb = $this->wpdb;
+
+        return (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE id > %d AND site_id = %d', $this->table->name(), $afterId, $siteId));
+    }
+
+    public function each(EventFilter $filter, int $batchSize = 1000): iterable
+    {
+        [$where, $args] = $this->where($filter);
+        $batchSize = max(1, min(self::MAX_PER_PAGE * 10, $batchSize));
+        // Start after the newest possible row; each batch continues after the last one read.
+        $afterTime = '9999-12-31 23:59:59';
+        $afterId = PHP_INT_MAX;
+        $wpdb = $this->wpdb;
+
+        do {
+            // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- built only from fixed fragments and placeholders, every value passed to prepare(); the scanner can't follow a built string or spread arguments.
+            $rows = (array) $wpdb->get_results($wpdb->prepare(
+                // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where is built only from fixed fragments and placeholders (see where()).
+                "SELECT id, site_id, occurred_at, type, HEX(ip) AS ip_hex, username, user_id, user_agent, channel, context FROM %i WHERE {$where} AND (occurred_at < %s OR (occurred_at = %s AND id < %d)) ORDER BY occurred_at DESC, id DESC LIMIT %d",
+                $this->table->name(),
+                ...[...$args, $afterTime, $afterTime, $afterId, $batchSize]
+            ), ARRAY_A);
+
+            foreach ($rows as $row) {
+                $afterTime = (string) $row['occurred_at'];
+                $afterId = (int) $row['id'];
+                $event = $this->toEvent($row);
+                if ($event !== null) {
+                    yield $event;
+                }
+            }
+        } while (count($rows) === $batchSize);
+    }
+
     public function findForPerson(DataSubject $person, int $page, int $perPage): EventPage
     {
         $page = max(1, $page);
         $perPage = max(1, min(self::MAX_PER_PAGE, $perPage));
-        [$where, $args] = $this->personWhere($person);
+        [$siteId, $userId, $byUsername, $first, $second] = $this->personArgs($person);
         $wpdb = $this->wpdb;
 
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- built only from fixed fragments and placeholders, every value passed to prepare(); the scanner can't follow a built string or spread arguments.
         $total = (int) $wpdb->get_var($wpdb->prepare(
-            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where is built only from fixed fragments and placeholders (see personWhere()).
-            "SELECT COUNT(*) FROM %i WHERE {$where}",
+            'SELECT COUNT(*) FROM %i WHERE site_id = %d AND (user_id = %d OR (%d = 1 AND username IN (%s, %s) AND CAST(username AS BINARY) IN (CAST(%s AS BINARY), CAST(%s AS BINARY))))',
             $this->table->name(),
-            ...$args
+            $siteId,
+            $userId,
+            $byUsername,
+            $first,
+            $second,
+            $first,
+            $second
         ));
 
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- built only from fixed fragments and placeholders, every value passed to prepare(); the scanner can't follow a built string or spread arguments.
         $rows = $total === 0 ? [] : (array) $wpdb->get_results($wpdb->prepare(
-            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where is built only from fixed fragments and placeholders (see personWhere()).
-            "SELECT id, site_id, occurred_at, type, HEX(ip) AS ip_hex, username, user_id, user_agent, channel, context FROM %i WHERE {$where} ORDER BY occurred_at ASC, id ASC LIMIT %d OFFSET %d",
+            'SELECT id, site_id, occurred_at, type, HEX(ip) AS ip_hex, username, user_id, user_agent, channel, context FROM %i WHERE site_id = %d AND (user_id = %d OR (%d = 1 AND username IN (%s, %s) AND CAST(username AS BINARY) IN (CAST(%s AS BINARY), CAST(%s AS BINARY)))) ORDER BY occurred_at ASC, id ASC LIMIT %d OFFSET %d',
             $this->table->name(),
-            ...[...$args, $perPage, ($page - 1) * $perPage]
+            $siteId,
+            $userId,
+            $byUsername,
+            $first,
+            $second,
+            $first,
+            $second,
+            $perPage,
+            ($page - 1) * $perPage
         ), ARRAY_A);
 
         return new EventPage(array_values(array_filter(array_map($this->toEvent(...), $rows))), $total, $page, $perPage);
@@ -206,14 +277,19 @@ final class WpdbEventRepository implements EventStoreInterface, EventQueryInterf
 
     public function eraseForPerson(DataSubject $person, int $limit): int
     {
-        [$where, $args] = $this->personWhere($person);
+        [$siteId, $userId, $byUsername, $first, $second] = $this->personArgs($person);
         $wpdb = $this->wpdb;
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- built only from fixed fragments and placeholders, every value passed to prepare(); the scanner can't follow a built string or spread arguments.
         $rows = (array) $wpdb->get_results($wpdb->prepare(
-            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where is built only from fixed fragments and placeholders (see personWhere()).
-            "SELECT id, context FROM %i WHERE {$where} ORDER BY occurred_at ASC, id ASC LIMIT %d",
+            'SELECT id, context FROM %i WHERE site_id = %d AND (user_id = %d OR (%d = 1 AND username IN (%s, %s) AND CAST(username AS BINARY) IN (CAST(%s AS BINARY), CAST(%s AS BINARY)))) ORDER BY occurred_at ASC, id ASC LIMIT %d',
             $this->table->name(),
-            ...[...$args, max(0, $limit)]
+            $siteId,
+            $userId,
+            $byUsername,
+            $first,
+            $second,
+            $first,
+            $second,
+            max(0, $limit)
         ), ARRAY_A);
 
         $erased = 0;
@@ -235,45 +311,43 @@ final class WpdbEventRepository implements EventStoreInterface, EventQueryInterf
     }
 
     /**
-     * The person's events on their site: their account, or a username tried that is exactly one
-     * of theirs (the plain IN uses the index; the binary one makes it exact). Fixed fragments and
-     * placeholders only.
+     * The values for the person queries: their site, their account (0 for none: IDs start at 1),
+     * and whether to match a username tried, with exactly two usernames (DataSubject holds the
+     * email and the login name; one is repeated when there is only one). The plain IN uses the
+     * index; the binary one makes the match exact.
      *
-     * @return array{0: string, 1: list<string|int>}
+     * @return array{0: int, 1: int, 2: int, 3: string, 4: string}
      */
-    private function personWhere(DataSubject $person): array
+    private function personArgs(DataSubject $person): array
     {
-        $types = SecurityEventType::cases();
-        $args = array_map(static fn (SecurityEventType $type): string => $type->value, $types);
-        $where = 'type IN (' . implode(', ', array_fill(0, count($types), '%s')) . ') AND site_id = %d AND (user_id = %d';
-        $args[] = $person->siteId;
-        $args[] = $person->userId ?? 0;
+        $usernames = array_slice($person->usernames, 0, 2);
 
-        if ($person->usernames !== []) {
-            $list = implode(', ', array_fill(0, count($person->usernames), '%s'));
-            $binary = implode(', ', array_fill(0, count($person->usernames), 'CAST(%s AS BINARY)'));
-            $where .= " OR (username IN ({$list}) AND CAST(username AS BINARY) IN ({$binary}))";
-            array_push($args, ...$person->usernames, ...$person->usernames);
-        }
-
-        return [$where . ')', $args];
+        return [
+            $person->siteId,
+            $person->userId ?? 0,
+            $usernames === [] ? 0 : 1,
+            $usernames[0] ?? '',
+            $usernames[1] ?? $usernames[0] ?? '',
+        ];
     }
 
     public function countByType(int $from, ?int $siteId = null): array
     {
-        [$where, $args] = $this->where(new EventFilter(from: $from, siteId: $siteId));
         $wpdb = $this->wpdb;
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- built only from fixed fragments and placeholders, every value passed to prepare(); the scanner can't follow a built string or spread arguments.
         $rows = (array) $wpdb->get_results($wpdb->prepare(
-            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where is built only from fixed fragments and placeholders (see where()).
-            "SELECT type, COUNT(*) AS n FROM %i WHERE {$where} GROUP BY type",
+            'SELECT type, COUNT(*) AS n FROM %i WHERE occurred_at >= %s AND (%d = 0 OR site_id = %d) GROUP BY type',
             $this->table->name(),
-            ...$args
+            gmdate(self::DATETIME, max(0, $from)),
+            $siteId ?? self::ALL_SITES,
+            $siteId ?? self::ALL_SITES
         ), ARRAY_A);
 
+        // Only types this version knows (a newer version's rows, after a downgrade, are left out).
         $counts = [];
         foreach ($rows as $row) {
-            $counts[(string) $row['type']] = (int) $row['n'];
+            if (SecurityEventType::tryFrom((string) $row['type']) !== null) {
+                $counts[(string) $row['type']] = (int) $row['n'];
+            }
         }
 
         return $counts;
@@ -281,34 +355,35 @@ final class WpdbEventRepository implements EventStoreInterface, EventQueryInterf
 
     public function topIps(int $from, int $limit, ?int $siteId = null): array
     {
-        [$where, $args] = $this->attacksSince($from, $siteId);
+        [$failed, $blocked] = self::ATTACK_TYPES;
+        $since = gmdate(self::DATETIME, max(0, $from));
+        $site = $siteId ?? self::ALL_SITES;
         $wpdb = $this->wpdb;
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- built only from fixed fragments and placeholders, every value passed to prepare(); the scanner can't follow a built string or spread arguments.
         $rows = (array) $wpdb->get_results($wpdb->prepare(
-            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where is built only from fixed fragments and placeholders (see where()).
-            "SELECT HEX(ip) AS ip_hex, COUNT(*) AS attempts, MIN(occurred_at) AS first_seen, MAX(occurred_at) AS last_seen, COUNT(DISTINCT NULLIF(username, '')) AS usernames FROM %i WHERE {$where} AND ip <> '' GROUP BY ip ORDER BY attempts DESC, last_seen DESC, LENGTH(ip), ip LIMIT %d",
+            "SELECT HEX(ip) AS ip_hex, COUNT(*) AS attempts, MIN(occurred_at) AS first_seen, MAX(occurred_at) AS last_seen, COUNT(DISTINCT NULLIF(username, '')) AS usernames FROM %i WHERE type IN (%s, %s) AND occurred_at >= %s AND (%d = 0 OR site_id = %d) AND ip <> '' GROUP BY ip ORDER BY attempts DESC, last_seen DESC, LENGTH(ip), ip LIMIT %d",
             $this->table->name(),
-            ...[...$args, max(0, $limit)]
-        ), ARRAY_A);
-        if ($rows === []) {
-            return [];
-        }
-
-        $hexes = array_map(static fn (array $row): string => (string) $row['ip_hex'], $rows);
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- built only from fixed fragments and placeholders, every value passed to prepare(); the scanner can't follow a built string or spread arguments.
-        $tried = (array) $wpdb->get_results($wpdb->prepare(
-            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where is built only from fixed fragments and placeholders; the IN list is placeholders.
-            "SELECT HEX(ip) AS ip_hex, username, COUNT(*) AS n FROM %i WHERE {$where} AND username <> '' AND ip IN (" . implode(', ', array_fill(0, count($hexes), 'UNHEX(%s)')) . ') GROUP BY ip, username ORDER BY n DESC, username ASC',
-            $this->table->name(),
-            ...[...$args, ...$hexes]
+            $failed,
+            $blocked,
+            $since,
+            $site,
+            $site,
+            max(0, $limit)
         ), ARRAY_A);
 
+        // The most-tried usernames, one small query per listed IP (at most the top-list limit).
         $usernames = [];
-        foreach ($tried as $row) {
-            $hex = (string) $row['ip_hex'];
-            if (count($usernames[$hex] ?? []) < IpActivity::MAX_USERNAMES) {
-                $usernames[$hex][] = (string) $row['username'];
-            }
+        foreach ($rows as $row) {
+            $usernames[(string) $row['ip_hex']] = array_map('strval', (array) $wpdb->get_col($wpdb->prepare(
+                "SELECT username FROM %i WHERE ip = UNHEX(%s) AND type IN (%s, %s) AND occurred_at >= %s AND (%d = 0 OR site_id = %d) AND username <> '' GROUP BY username ORDER BY COUNT(*) DESC, username ASC LIMIT %d",
+                $this->table->name(),
+                (string) $row['ip_hex'],
+                $failed,
+                $blocked,
+                $since,
+                $site,
+                $site,
+                IpActivity::MAX_USERNAMES
+            )));
         }
 
         return array_map(fn (array $row): IpActivity => new IpActivity(
@@ -323,14 +398,18 @@ final class WpdbEventRepository implements EventStoreInterface, EventQueryInterf
 
     public function topUsernames(int $from, int $limit, ?int $siteId = null): array
     {
-        [$where, $args] = $this->attacksSince($from, $siteId);
+        [$failed, $blocked] = self::ATTACK_TYPES;
+        $site = $siteId ?? self::ALL_SITES;
         $wpdb = $this->wpdb;
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- built only from fixed fragments and placeholders, every value passed to prepare(); the scanner can't follow a built string or spread arguments.
         $rows = (array) $wpdb->get_results($wpdb->prepare(
-            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where is built only from fixed fragments and placeholders (see where()).
-            "SELECT username, COUNT(*) AS attempts, COUNT(DISTINCT NULLIF(ip, '')) AS ips, MAX(occurred_at) AS last_seen FROM %i WHERE {$where} AND username <> '' GROUP BY username ORDER BY attempts DESC, last_seen DESC, username ASC LIMIT %d",
+            "SELECT username, COUNT(*) AS attempts, COUNT(DISTINCT NULLIF(ip, '')) AS ips, MAX(occurred_at) AS last_seen FROM %i WHERE type IN (%s, %s) AND occurred_at >= %s AND (%d = 0 OR site_id = %d) AND username <> '' GROUP BY username ORDER BY attempts DESC, last_seen DESC, username ASC LIMIT %d",
             $this->table->name(),
-            ...[...$args, max(0, $limit)]
+            $failed,
+            $blocked,
+            gmdate(self::DATETIME, max(0, $from)),
+            $site,
+            $site,
+            max(0, $limit)
         ), ARRAY_A);
 
         return array_map(fn (array $row): UsernameActivity => new UsernameActivity(
@@ -339,16 +418,6 @@ final class WpdbEventRepository implements EventStoreInterface, EventQueryInterf
             (int) $row['ips'],
             $this->toTime((string) $row['last_seen'])
         ), $rows);
-    }
-
-    /**
-     * @return array{0: string, 1: list<string|int>}
-     */
-    private function attacksSince(int $from, ?int $siteId): array
-    {
-        $types = array_map(static fn (string $type): SecurityEventType => SecurityEventType::from($type), self::ATTACK_TYPES);
-
-        return $this->where(new EventFilter($types, from: $from, siteId: $siteId));
     }
 
     private function toTime(string $datetime): int

@@ -319,6 +319,18 @@ $lunarshield_sortable = static function (string $lunarshield_column, string $lun
         </div>
     </form>
 
+    <form method="post" action="<?php echo esc_url(isset($export_url) ? (string) $export_url : ''); ?>" class="lunarshield-export">
+        <input type="hidden" name="action" value="<?php echo esc_attr(isset($export_action) ? (string) $export_action : ''); ?>" />
+        <input type="hidden" name="_wpnonce" value="<?php echo esc_attr(isset($export_nonce) ? (string) $export_nonce : ''); ?>" />
+        <input type="hidden" name="range" value="<?php echo esc_attr($lunarshield_range); ?>" />
+        <?php foreach (['type', 's', 'channel', 'date_from', 'date_to'] as $lunarshield_key) : ?>
+            <input type="hidden" name="<?php echo esc_attr($lunarshield_key); ?>" value="<?php echo esc_attr($lunarshield_filters[$lunarshield_key] ?? ''); ?>" />
+        <?php endforeach; ?>
+        <span class="description"><?php echo esc_html__('Download every event this list matches (all pages), newest first:', 'lunarshield'); ?></span>
+        <button type="submit" name="format" value="csv" class="button"><?php echo esc_html__('Export CSV', 'lunarshield'); ?></button>
+        <button type="submit" name="format" value="json" class="button"><?php echo esc_html__('Export JSON', 'lunarshield'); ?></button>
+    </form>
+
     <table class="widefat fixed striped lunarshield-events lunarshield-stack">
         <thead>
         <tr>
@@ -373,7 +385,7 @@ $lunarshield_sortable = static function (string $lunarshield_column, string $lun
         <?php
         echo esc_html(sprintf(
             /* translators: %d: number of days security events are kept */
-            _n('Events are kept for %d day (Settings → Reports), then removed automatically.', 'Events are kept for %d days (Settings → Reports), then removed automatically.', isset($days) ? (int) $days : 0, 'lunarshield'),
+            _n('Events are kept for %d day (Settings → Reports & privacy), then removed automatically.', 'Events are kept for %d days (Settings → Reports & privacy), then removed automatically.', isset($days) ? (int) $days : 0, 'lunarshield'),
             isset($days) ? (int) $days : 0
         ));
         ?>

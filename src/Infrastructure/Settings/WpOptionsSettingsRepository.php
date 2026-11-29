@@ -7,6 +7,7 @@ namespace MoonBaseOneIT\LunarShield\Infrastructure\Settings;
 defined('ABSPATH') || exit;
 
 use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
+use MoonBaseOneIT\LunarShield\Services\Syslog\SyslogSettings;
 
 final class WpOptionsSettingsRepository implements SettingsRepositoryInterface
 {
@@ -37,6 +38,9 @@ final class WpOptionsSettingsRepository implements SettingsRepositoryInterface
         'event_retention_days' => 30,
         // Privacy: shorten IPs (IPv4 /24, IPv6 /48) before events are stored or logged.
         'anonymize_ips' => false,
+
+        // Remote syslog (R6): off until a server is entered.
+        ...SyslogSettings::DEFAULTS,
     ];
 
     public function getAll(): array

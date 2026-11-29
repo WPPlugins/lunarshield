@@ -54,6 +54,94 @@ if ($lunarshield_mode === 'field_only') :
             <?php endforeach; ?>
         </select>
 
+    <?php elseif ($lunarshield_type === 'text') : ?>
+        <input
+            type="text"
+            id="<?php echo esc_attr($lunarshield_id); ?>"
+            name="<?php echo esc_attr($option_key); ?>[<?php echo esc_attr($field); ?>]"
+            value="<?php echo esc_attr(isset($value) ? (string) $value : ''); ?>"
+            class="regular-text"
+            spellcheck="false"
+        />
+
+    <?php elseif ($lunarshield_type === 'syslog_status') : ?>
+        <?php
+        // Fixed messages only: the error is a SyslogDeliveryFailed reason word (see the controller).
+        $lunarshield_errors = [
+            'resolve' => __('the server name couldn\'t be found', 'lunarshield'),
+            'connect' => __('couldn\'t connect to the server', 'lunarshield'),
+            'tls' => __('the server\'s certificate couldn\'t be verified', 'lunarshield'),
+            'send' => __('the message couldn\'t be sent', 'lunarshield'),
+        ];
+        $lunarshield_error = isset($error) ? (string) $error : '';
+        ?>
+        <?php if (empty($on)) : ?>
+            <p class="description"><?php echo esc_html__('Forwarding is off.', 'lunarshield'); ?></p>
+        <?php else : ?>
+            <p>
+                <?php
+                $lunarshield_delivered = isset($delivered) ? (string) $delivered : '';
+                echo esc_html(
+                    $lunarshield_delivered === ''
+                        ? __('Nothing delivered yet.', 'lunarshield')
+                        /* translators: %s: how long ago, for example "5 mins" */
+                        : sprintf(__('Last delivered %s ago.', 'lunarshield'), $lunarshield_delivered)
+                );
+                echo ' ';
+                $lunarshield_waiting = isset($waiting) ? (int) $waiting : 0;
+                echo esc_html(
+                    sprintf(
+                        /* translators: %s: number of events */
+                        _n('%s event waiting to be sent.', '%s events waiting to be sent.', $lunarshield_waiting, 'lunarshield'),
+                        number_format_i18n($lunarshield_waiting)
+                    )
+                );
+                ?>
+            </p>
+            <?php if (isset($lunarshield_errors[$lunarshield_error])) : ?>
+                <p class="description">
+                    <?php
+                    echo esc_html(
+                        sprintf(
+                            /* translators: 1: what went wrong, for example "couldn't connect to the server", 2: how long ago, for example "2 hours" */
+                            __('Last problem: %1$s, %2$s ago.', 'lunarshield'),
+                            $lunarshield_errors[$lunarshield_error],
+                            isset($error_ago) ? (string) $error_ago : ''
+                        )
+                    );
+                    if ($lunarshield_waiting > 0) {
+                        echo ' ' . esc_html__('Waiting events are retried every 15 minutes.', 'lunarshield');
+                    }
+                    ?>
+                </p>
+            <?php endif; ?>
+        <?php endif; ?>
+
+    <?php elseif ($lunarshield_type === 'syslog_test') : ?>
+        <?php
+        $lunarshield_result = isset($result) ? (string) $result : '';
+        // Fixed messages for the allowlisted results (SyslogSettingsController::submittedResult).
+        $lunarshield_results = [
+            'sent' => ['success', __('Test message sent. Check that it arrived on your server (over UDP, the server never confirms it).', 'lunarshield')],
+            'not_configured' => ['warning', __('Turn on "Send events to a syslog server", enter a server and save your changes first.', 'lunarshield')],
+            'resolve' => ['error', __('The server name couldn\'t be found. Check the spelling, or enter the server\'s IP address.', 'lunarshield')],
+            'connect' => ['error', __('Couldn\'t open a connection to the server. Check the server address, port and protocol.', 'lunarshield')],
+            'tls' => ['error', __('The server\'s certificate couldn\'t be verified, so nothing was sent. Check that the server name matches its certificate and that the certificate comes from a trusted authority.', 'lunarshield')],
+            'send' => ['error', __('The message couldn\'t be sent. Check the server address and port, and any firewall between this site and the server.', 'lunarshield')],
+        ];
+        ?>
+        <div id="lunarshield-syslog">
+            <a class="button" href="<?php echo esc_url(isset($test_url) ? (string) $test_url : ''); ?>">
+                <?php echo esc_html__('Send test event', 'lunarshield'); ?>
+            </a>
+            <p class="description"><?php echo esc_html__('Sends a test message, with no personal data, to the saved server. Save your changes first.', 'lunarshield'); ?></p>
+            <?php if (isset($lunarshield_results[$lunarshield_result])) : ?>
+                <div class="notice notice-<?php echo esc_attr($lunarshield_results[$lunarshield_result][0]); ?> inline" role="status">
+                    <p><?php echo esc_html($lunarshield_results[$lunarshield_result][1]); ?></p>
+                </div>
+            <?php endif; ?>
+        </div>
+
     <?php elseif ($lunarshield_type === 'textarea') : ?>
         <textarea
             id="<?php echo esc_attr($lunarshield_id); ?>"
@@ -144,15 +232,37 @@ if ($lunarshield_mode === 'field_only') :
 
 <?php
 /** @var string $settings_group */
-/** @var string $page_slug */
+/** @var string $option_key */
+/** @var string $tab */
+/** @var string $tab_page */
+/** @var string $tab_field */
+/** @var string $intro */
+/** @var list<array{slug: string, label: string, url: string, current: bool}> $tabs */
 ?>
 <div class="wrap lunarshield">
-    <h1><?php echo esc_html__('LunarShield Settings', 'lunarshield'); ?></h1>
+    <h1><?php esc_html_e('LunarShield Settings', 'lunarshield'); ?></h1>
+    <?php
+    // A top-level menu page doesn't get core's "Settings saved." notice on its own.
+    settings_errors();
+    ?>
+
+    <nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e('Settings sections', 'lunarshield'); ?>">
+        <?php foreach ($tabs as $lunarshield_tab) : ?>
+            <a
+                href="<?php echo esc_url($lunarshield_tab['url']); ?>"
+                class="nav-tab<?php echo $lunarshield_tab['current'] ? ' nav-tab-active' : ''; ?>"
+                <?php echo $lunarshield_tab['current'] ? 'aria-current="page"' : ''; ?>
+            ><?php echo esc_html($lunarshield_tab['label']); ?></a>
+        <?php endforeach; ?>
+    </nav>
+
+    <p class="lunarshield-tab-intro"><?php echo esc_html($intro); ?></p>
 
     <form method="post" action="options.php">
+        <?php settings_fields($settings_group); ?>
+        <input type="hidden" name="<?php echo esc_attr($option_key . '[' . $tab_field . ']'); ?>" value="<?php echo esc_attr($tab); ?>" />
         <?php
-        settings_fields($settings_group);
-        do_settings_sections($page_slug);
+        do_settings_sections($tab_page);
         submit_button();
         ?>
     </form>

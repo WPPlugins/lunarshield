@@ -6,12 +6,15 @@ namespace MoonBaseOneIT\LunarShield\Application\Providers;
 
 defined('ABSPATH') || exit;
 
+use MoonBaseOneIT\LunarShield\Application\Contracts\EventOutboxInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\EventRecorderInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\EventStatsInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\EventStoreInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\RequestContextInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\ServiceProviderInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
+use MoonBaseOneIT\LunarShield\Application\Contracts\SyslogDeliveryStoreInterface;
+use MoonBaseOneIT\LunarShield\Application\Contracts\SyslogTransportInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\UserDirectoryInterface;
 use MoonBaseOneIT\LunarShield\Application\Services\AnonymizingEventRecorder;
 use MoonBaseOneIT\LunarShield\Application\Services\ConfigurationEventRecorder;
@@ -30,6 +33,10 @@ use MoonBaseOneIT\LunarShield\Infrastructure\Time\ClockInterface;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\CloudflareRangesParser;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\CloudflareRangesUpdater;
 use MoonBaseOneIT\LunarShield\Services\RateLimiter;
+use MoonBaseOneIT\LunarShield\Services\Syslog\RemoteSyslogSink;
+use MoonBaseOneIT\LunarShield\Services\Syslog\Rfc5424Formatter;
+use MoonBaseOneIT\LunarShield\Services\Syslog\SyslogOutbox;
+use MoonBaseOneIT\LunarShield\Services\Syslog\SyslogSender;
 use Psr\Log\LoggerInterface;
 
 final class DomainProvider implements ServiceProviderInterface
@@ -83,6 +90,29 @@ final class DomainProvider implements ServiceProviderInterface
             )
         );
 
+        $container->bind(
+            SyslogSender::class,
+            static fn (Container $c): object => new SyslogSender(
+                new Rfc5424Formatter(),
+                $c->get(SyslogTransportInterface::class),
+                // The RFC 5424 HOSTNAME: this site's host.
+                (string) wp_parse_url(home_url(), PHP_URL_HOST)
+            )
+        );
+
+        // One queue per request: the sink marks it, the end-of-request flush and the cron job send.
+        $container->bind(
+            SyslogOutbox::class,
+            static fn (Container $c): object => new SyslogOutbox(
+                $c->get(SettingsRepositoryInterface::class),
+                $c->get(EventOutboxInterface::class),
+                $c->get(SyslogDeliveryStoreInterface::class),
+                $c->get(SyslogSender::class),
+                $c->get(ClockInterface::class),
+                $c->get(RequestContextInterface::class)
+            )
+        );
+
         // Every destination for security events. A new destination is one more sink here.
         $container->bind(
             EventRecorderInterface::class,
@@ -91,6 +121,7 @@ final class DomainProvider implements ServiceProviderInterface
                     [
                         new DatabaseEventSink($c->get(EventStoreInterface::class)),
                         new SystemLogSink($c->get(LoggerInterface::class)),
+                        new RemoteSyslogSink($c->get(SettingsRepositoryInterface::class), $c->get(SyslogOutbox::class)),
                     ],
                     $c->get(LoggerInterface::class)
                 ),

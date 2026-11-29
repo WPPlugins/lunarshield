@@ -13,10 +13,14 @@ function lunarshield_cleanup_current_blog_data(): void
     delete_option('lunarshield_metrics');
     delete_option('lunarshield_cf_ranges');
     delete_option('lunarshield_site_version');
+    delete_option('lunarshield_syslog_delivery');
+    delete_option('lunarshield_syslog_lock');
 
     wp_clear_scheduled_hook('lunarshield_refresh_cloudflare_ranges');
     wp_clear_scheduled_hook('lunarshield_purge_events');
+    wp_clear_scheduled_hook('lunarshield_syslog_flush');
 
+    delete_transient('lunarshield_syslog_address');
     delete_transient('lunarshield_report_overview_v1');
     delete_transient('lunarshield_report_overview_v2');
     foreach (['24h', '7d', '30d'] as $lunarshield_range) {

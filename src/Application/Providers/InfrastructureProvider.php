@@ -6,13 +6,18 @@ namespace MoonBaseOneIT\LunarShield\Application\Providers;
 
 defined('ABSPATH') || exit;
 
+use MoonBaseOneIT\LunarShield\Application\Contracts\DownloadInterface;
+use MoonBaseOneIT\LunarShield\Application\Contracts\EventOutboxInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\EventQueryInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\EventStatsInterface;
-use MoonBaseOneIT\LunarShield\Application\Contracts\PersonalDataEventsInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\EventStoreInterface;
+use MoonBaseOneIT\LunarShield\Application\Contracts\EventStreamInterface;
+use MoonBaseOneIT\LunarShield\Application\Contracts\PersonalDataEventsInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\RequestContextInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\ServiceProviderInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
+use MoonBaseOneIT\LunarShield\Application\Contracts\SyslogDeliveryStoreInterface;
+use MoonBaseOneIT\LunarShield\Application\Contracts\SyslogTransportInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\UserDirectoryInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\ClientIp\CloudflareRangesStoreInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\ClientIp\WpOptionCloudflareRangesStore;
@@ -23,12 +28,15 @@ use MoonBaseOneIT\LunarShield\Infrastructure\Database\EventsTable;
 use MoonBaseOneIT\LunarShield\Infrastructure\Database\SchemaMigrator;
 use MoonBaseOneIT\LunarShield\Infrastructure\Events\WpdbEventRepository;
 use MoonBaseOneIT\LunarShield\Infrastructure\FileSystem\LocalFileSystem;
+use MoonBaseOneIT\LunarShield\Infrastructure\Http\WpDownload;
 use MoonBaseOneIT\LunarShield\Infrastructure\Http\WpHttpClient;
 use MoonBaseOneIT\LunarShield\Infrastructure\Http\WpRequestContext;
 use MoonBaseOneIT\LunarShield\Infrastructure\Logging\ErrorLogWriterInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\Logging\PhpErrorLogWriter;
 use MoonBaseOneIT\LunarShield\Infrastructure\RateLimit\RateLimitStoreInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\RateLimit\TransientRateLimitStore;
+use MoonBaseOneIT\LunarShield\Infrastructure\Syslog\SocketSyslogTransport;
+use MoonBaseOneIT\LunarShield\Infrastructure\Syslog\WpOptionSyslogDeliveryStore;
 use MoonBaseOneIT\LunarShield\Infrastructure\Time\ClockInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\Time\SystemClock;
 use MoonBaseOneIT\LunarShield\Infrastructure\Users\WpUserDirectory;
@@ -148,5 +156,19 @@ final class InfrastructureProvider implements ServiceProviderInterface
             PersonalDataEventsInterface::class,
             static fn (Container $c): object => $c->get(WpdbEventRepository::class)
         );
+
+        $container->bind(
+            EventStreamInterface::class,
+            static fn (Container $c): object => $c->get(WpdbEventRepository::class)
+        );
+
+        $container->bind(
+            EventOutboxInterface::class,
+            static fn (Container $c): object => $c->get(WpdbEventRepository::class)
+        );
+
+        $container->bind(DownloadInterface::class, static fn (): object => new WpDownload());
+        $container->bind(SyslogDeliveryStoreInterface::class, static fn (): object => new WpOptionSyslogDeliveryStore());
+        $container->bind(SyslogTransportInterface::class, static fn (): object => new SocketSyslogTransport(ABSPATH . WPINC . '/certificates/ca-bundle.crt'));
     }
 }

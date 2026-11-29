@@ -17,6 +17,7 @@ use MoonBaseOneIT\LunarShield\Application\Providers\LoginEventsProvider;
 use MoonBaseOneIT\LunarShield\Application\Providers\PrivacyProvider;
 use MoonBaseOneIT\LunarShield\Application\Providers\SettingsAuditProvider;
 use MoonBaseOneIT\LunarShield\Application\Providers\SettingsProvider;
+use MoonBaseOneIT\LunarShield\Application\Providers\SyslogDeliveryProvider;
 use MoonBaseOneIT\LunarShield\Application\Providers\UploadsPhpExecutionProvider;
 use MoonBaseOneIT\LunarShield\Application\Providers\RateLimiterProvider;
 
@@ -34,6 +35,7 @@ return [
     LoginEventsProvider::class,
     SettingsAuditProvider::class,
     CloudflareRangesProvider::class,
+    SyslogDeliveryProvider::class,
     EventsProvider::class,
     PrivacyProvider::class,
 ];

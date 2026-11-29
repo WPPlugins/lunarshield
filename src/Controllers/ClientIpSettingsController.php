@@ -40,7 +40,7 @@ final class ClientIpSettingsController
 
     public function registerFields(): void
     {
-        add_settings_section(self::SECTION, __('Client IP detection', 'lunarshield'), static fn () => null, self::PAGE_SLUG);
+        add_settings_section(self::SECTION, __('Client IP detection', 'lunarshield'), static fn () => null, SettingsTabs::page('visitor-ip'));
 
         $fields = [
             'client_ip_status' => [__('Detected IP', 'lunarshield'), 'renderStatusField'],
@@ -51,7 +51,7 @@ final class ClientIpSettingsController
         ];
 
         foreach ($fields as $id => [$title, $method]) {
-            add_settings_field($id, $title, [$this, $method], self::PAGE_SLUG, self::SECTION);
+            add_settings_field($id, $title, [$this, $method], SettingsTabs::page('visitor-ip'), self::SECTION);
         }
     }
 
@@ -141,7 +141,7 @@ final class ClientIpSettingsController
             'trust_cloudflare' => true,
         ]));
 
-        wp_safe_redirect(admin_url('admin.php?page=' . self::PAGE_SLUG));
+        wp_safe_redirect(admin_url('admin.php?page=' . self::PAGE_SLUG . '&tab=visitor-ip'));
     }
 
     private function cloudflareRangesStatus(bool $enabled): string

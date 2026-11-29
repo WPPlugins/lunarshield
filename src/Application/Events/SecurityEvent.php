@@ -39,6 +39,8 @@ final class SecurityEvent
         'added',
         'removed',
         'app_password',
+        'format',
+        'rows',
     ];
 
     public readonly ?int $id;
