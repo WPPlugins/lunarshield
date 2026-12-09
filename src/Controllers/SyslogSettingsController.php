@@ -58,8 +58,13 @@ final class SyslogSettingsController
             'syslog_test' => [__('Test', 'lunarshield'), 'renderTestField'],
         ];
 
+        // Every single-input field gets label_for, so WordPress prints its title as a real <label>
+        // (WCAG 1.3.1, 4.1.2); for a toggle that names the switch, not just "on/off".
+        // Delivery status and the test button aren't inputs.
+        $notInputs = ['syslog_status', 'syslog_test'];
         foreach ($fields as $id => [$title, $method]) {
-            add_settings_field($id, $title, [$this, $method], SettingsTabs::page('logging'), self::SECTION);
+            $args = in_array($id, $notInputs, true) ? [] : ['label_for' => 'lunarshield_' . $id];
+            add_settings_field($id, $title, [$this, $method], SettingsTabs::page('logging'), self::SECTION, $args);
         }
     }
 

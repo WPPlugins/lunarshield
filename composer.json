@@ -2,7 +2,7 @@
   "name": "moonbaseoneit/lunarshield",
   "description": "LunarShield - security hardening utilities for WordPress.",
   "type": "wordpress-plugin",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "license": "GPL-2.0-or-later",
   "require": {
     "php": ">=8.3",
@@ -24,16 +24,34 @@
   },
   "autoload-dev": {
     "psr-4": {
-      "MoonBaseOneIT\\LunarShield\\Tests\\": "tests/"
+      "MoonBaseOneIT\\LunarShield\\Tests\\": "tests/",
+      "MoonBaseOneIT\\LunarShield\\Scripts\\": "scripts/lib/"
     }
   },
   "scripts": {
+    "post-install-cmd": "@php scripts/install-git-hooks.php",
+    "post-update-cmd": "@php scripts/install-git-hooks.php",
     "test": "phpunit",
+    "test:harness": "node --test 'tests/harness/*.test.ts'",
+    "check:versions": "@php scripts/check-versions.php",
+    "agents:sync": "node scripts/sync-codex-agents.mjs",
+    "agents:check": "node scripts/sync-codex-agents.mjs --check",
+    "check": [
+      "@lint",
+      "@check:versions",
+      "phpunit --no-coverage",
+      "@test:harness",
+      "@agents:check"
+    ],
     "lint": "phpcs --standard=phpcs.xml.dist",
     "lint:changed": "phpcs --standard=phpcs.xml.dist src templates lunarshield.php uninstall.php",
     "test:wp": [
       "Composer\\Config::disableProcessTimeout",
       "bash scripts/local/wp-smoke-docker.sh"
+    ],
+    "test:a11y": [
+      "Composer\\Config::disableProcessTimeout",
+      "bash scripts/local/wp-a11y-docker.sh"
     ],
     "build:release": "bash scripts/build-release.sh"
   },

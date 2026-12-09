@@ -6,6 +6,7 @@ namespace MoonBaseOneIT\LunarShield\Application\Providers;
 
 defined('ABSPATH') || exit;
 
+use MoonBaseOneIT\LunarShield\Application\Contracts\NoticeDismissalStoreInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\DownloadInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\EventQueryInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\EventStreamInterface;
@@ -21,6 +22,7 @@ use MoonBaseOneIT\LunarShield\Application\Services\ConfigurationEventRecorder;
 use MoonBaseOneIT\LunarShield\Application\Services\LoginThrottle;
 use MoonBaseOneIT\LunarShield\Application\Services\ReportsOverview;
 use MoonBaseOneIT\LunarShield\Controllers\ClientIpSettingsController;
+use MoonBaseOneIT\LunarShield\Controllers\IpNoticeController;
 use MoonBaseOneIT\LunarShield\Controllers\ExportController;
 use MoonBaseOneIT\LunarShield\Controllers\SyslogSettingsController;
 use MoonBaseOneIT\LunarShield\Services\Syslog\SyslogOutbox;
@@ -54,7 +56,8 @@ final class SettingsProvider implements ServiceProviderInterface
             static fn (Container $c): object => new SettingsController(
                 $c->get(SettingsRepositoryInterface::class),
                 $c->get(RendererInterface::class),
-                $c->get(ReportsController::class)
+                $c->get(ReportsController::class),
+                $c->get(IpResolver::class)
             )
         );
 
@@ -65,6 +68,16 @@ final class SettingsProvider implements ServiceProviderInterface
                 $c->get(RendererInterface::class),
                 $c->get(IpResolver::class),
                 $c->get(CloudflareRangesStoreInterface::class)
+            )
+        );
+
+        $container->bind(
+            IpNoticeController::class,
+            static fn (Container $c): object => new IpNoticeController(
+                $c->get(SettingsRepositoryInterface::class),
+                $c->get(IpResolver::class),
+                $c->get(NoticeDismissalStoreInterface::class),
+                $c->get(RendererInterface::class)
             )
         );
 

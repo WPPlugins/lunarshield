@@ -14,7 +14,8 @@
     width:44px;
     height:24px;
     border-radius:999px;
-    background:#c3c4c7;
+    /* Off: #787c82 is 3.7:1 on the admin background and 4.2:1 on white (WCAG 1.4.11 needs 3:1). */
+    background:#787c82;
     position:relative;
     transition:all .15s ease;
     display:inline-block;
@@ -35,6 +36,33 @@
 
 .lunarshield-toggle input:checked + .lunarshield-toggle__ui{
     background:#2271b1;
+}
+
+/* The real checkbox is invisible, so show keyboard focus on the switch (WCAG 2.4.7). The
+   transparent outline keeps a ring in Windows high-contrast mode, where box-shadow is dropped. */
+.lunarshield-toggle input:focus-visible + .lunarshield-toggle__ui{
+    box-shadow:0 0 0 2px #fff, 0 0 0 4px #2271b1;
+    outline:2px solid transparent;
+}
+
+/* The word follows the checkbox, so it's right as soon as the switch is flipped. */
+.lunarshield-toggle__on{
+    display:none;
+}
+
+.lunarshield-toggle input:checked ~ .lunarshield-toggle__text .lunarshield-toggle__on{
+    display:inline;
+}
+
+.lunarshield-toggle input:checked ~ .lunarshield-toggle__text .lunarshield-toggle__off{
+    display:none;
+}
+
+@media (prefers-reduced-motion: reduce){
+    .lunarshield-toggle__ui,
+    .lunarshield-toggle__ui::after{
+        transition:none;
+    }
 }
 
 .lunarshield-toggle input:checked + .lunarshield-toggle__ui::after{
@@ -184,9 +212,15 @@
     margin: 0 0 8px;
 }
 
-/* Focus moves here after the recent events update (for screen readers); no outline on a heading. */
-#recent-events:focus {
+/* Focus moves here after the recent events update. Mouse users don't need a ring on a heading;
+   keyboard users do, to see where focus went (WCAG 2.4.7). */
+#recent-events:focus:not(:focus-visible) {
     outline: none;
+}
+
+#recent-events:focus-visible {
+    outline: 2px solid #2271b1;
+    outline-offset: 2px;
 }
 
 /* Phones: WordPress's own admin breakpoint. */
@@ -302,4 +336,57 @@
     max-width: 48em;
     margin: 1em 0 0;
     font-size: 14px;
+}
+
+/* Visitor IP: the proxy details, folded away unless needed. */
+.lunarshield .lunarshield-advanced {
+    margin-top: 1.5em;
+}
+
+.lunarshield .lunarshield-advanced > summary {
+    cursor: pointer;
+    font-size: 1.3em;
+    font-weight: 600;
+    margin: 1em 0;
+}
+
+/* Visitor IP: room between one answer's hint and the next answer. */
+.lunarshield fieldset > p {
+    margin: 0 0 1em;
+}
+
+/* Settings: "At a glance" on the first tab. Hints are written out, not shown by color alone. */
+.lunarshield .lunarshield-glance {
+    max-width: 60em;
+    margin: 1.5em 0 2em;
+}
+
+.lunarshield .lunarshield-glance-table th[scope="row"] {
+    width: 12em;
+    font-weight: 600;
+}
+
+.lunarshield .lunarshield-glance-hint {
+    display: block;
+    margin-top: 0.25em;
+    font-weight: 600;
+}
+
+.lunarshield .lunarshield-glance-link {
+    text-align: right;
+    white-space: nowrap;
+}
+
+@media screen and (max-width: 782px) {
+    .lunarshield .lunarshield-glance-link {
+        text-align: left;
+        white-space: normal;
+    }
+}
+
+/* Reports: IP addresses are <code> inside links. code's gray background under the blue link text
+   on striped rows fails WCAG 1.4.3 contrast; without it the link color passes on every row. */
+.lunarshield-reports a > code {
+    background: transparent;
+    color: inherit;
 }

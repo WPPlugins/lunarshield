@@ -48,8 +48,9 @@ final class SettingsHelp
                 __('If your site is behind Cloudflare or another proxy, set up the Visitor IP tab first. Otherwise every visitor can look like the same address, and one person\'s mistakes pause everyone.', 'lunarshield'),
             ],
             'visitor-ip' => [
-                __('Every visitor has an address. If your site is reached directly, LunarShield sees it as is. If your site is behind Cloudflare or another proxy, LunarShield sees the proxy\'s address instead, and has to read the real one from a header the proxy adds.', 'lunarshield'),
-                __('Only headers from proxies you trust are believed, so a visitor can\'t pretend to be someone else. Use the "Detected IP" line to check: LunarShield should identify you by your own address, not by your proxy\'s.', 'lunarshield'),
+                __('LunarShield counts wrong passwords per visitor address. If your site is behind Cloudflare or another proxy, every request seems to come from the proxy, so one person\'s mistakes could pause everyone. Your answer tells LunarShield where to find each visitor\'s real address.', 'lunarshield'),
+                __('How to tell: if you set up Cloudflare for your domain and its cloud icon is orange, choose Cloudflare. If your host mentions a load balancer, reverse proxy or website firewall, choose another proxy and ask them for its addresses. Otherwise, choose Directly.', 'lunarshield'),
+                __('To check your answer, "Your IP as LunarShield sees it" should match what a "what is my IP" search shows. Visitors can\'t fake their address: LunarShield only reads a proxy\'s header when the request really comes from that proxy.', 'lunarshield'),
             ],
             'hardening' => [
                 __('Hiding the version removes the "generator" tag, the version in your feeds and the ?ver= number on scripts and styles. Some caching or CDN setups use ?ver= to load new files after an update: if visitors see old styles after you update, turn this off.', 'lunarshield'),

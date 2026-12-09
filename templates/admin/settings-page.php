@@ -17,6 +17,8 @@ if ($lunarshield_mode === 'field_only') :
     /** @var string $field */
     /** @var string $option_key */
     $lunarshield_id = 'lunarshield_' . $field;
+    // Help text is tied to its control, so screen readers read it with the field (WCAG 1.3.1, 3.3.2).
+    $lunarshield_desc_id = !empty($description) ? $lunarshield_id . '_description' : '';
     ?>
 
     <?php if ($lunarshield_type === 'number') : ?>
@@ -35,6 +37,7 @@ if ($lunarshield_mode === 'field_only') :
                 max="<?php echo esc_attr((string) $lunarshield_max); ?>"
             <?php endif; ?>
             class="small-text"
+            <?php if ($lunarshield_desc_id !== '') : ?>aria-describedby="<?php echo esc_attr($lunarshield_desc_id); ?>"<?php endif; ?>
         />
 
     <?php elseif ($lunarshield_type === 'select') : ?>
@@ -46,6 +49,7 @@ if ($lunarshield_mode === 'field_only') :
         <select
             id="<?php echo esc_attr($lunarshield_id); ?>"
             name="<?php echo esc_attr($option_key); ?>[<?php echo esc_attr($field); ?>]"
+            <?php if ($lunarshield_desc_id !== '') : ?>aria-describedby="<?php echo esc_attr($lunarshield_desc_id); ?>"<?php endif; ?>
         >
             <?php foreach ($lunarshield_options as $lunarshield_opt_value => $lunarshield_label) : ?>
                 <option value="<?php echo esc_attr((string) $lunarshield_opt_value); ?>" <?php selected($lunarshield_value, (string) $lunarshield_opt_value); ?>>
@@ -62,6 +66,7 @@ if ($lunarshield_mode === 'field_only') :
             value="<?php echo esc_attr(isset($value) ? (string) $value : ''); ?>"
             class="regular-text"
             spellcheck="false"
+            <?php if ($lunarshield_desc_id !== '') : ?>aria-describedby="<?php echo esc_attr($lunarshield_desc_id); ?>"<?php endif; ?>
         />
 
     <?php elseif ($lunarshield_type === 'syslog_status') : ?>
@@ -151,40 +156,75 @@ if ($lunarshield_mode === 'field_only') :
             class="code"
         ><?php echo esc_textarea(isset($value) ? (string) $value : ''); ?></textarea>
 
+    <?php elseif ($lunarshield_type === 'radios') : ?>
+        <?php
+        $lunarshield_value = isset($value) ? (string) $value : '';
+        /** @var list<array{value: string, label: string, hint: string}> $lunarshield_options */
+        $lunarshield_options = isset($options) && is_array($options) ? $options : [];
+        ?>
+        <fieldset id="<?php echo esc_attr($lunarshield_id); ?>">
+            <legend class="screen-reader-text"><?php echo esc_html(isset($legend) ? (string) $legend : ''); ?></legend>
+            <?php foreach ($lunarshield_options as $lunarshield_option) : ?>
+                <?php $lunarshield_option_id = $lunarshield_id . '_' . $lunarshield_option['value']; ?>
+                <p>
+                    <label for="<?php echo esc_attr($lunarshield_option_id); ?>">
+                        <input
+                            type="radio"
+                            id="<?php echo esc_attr($lunarshield_option_id); ?>"
+                            name="<?php echo esc_attr($option_key); ?>[<?php echo esc_attr($field); ?>]"
+                            value="<?php echo esc_attr($lunarshield_option['value']); ?>"
+                            aria-describedby="<?php echo esc_attr($lunarshield_option_id . '_hint'); ?>"
+                            <?php checked($lunarshield_value, $lunarshield_option['value']); ?>
+                        />
+                        <?php echo esc_html($lunarshield_option['label']); ?>
+                    </label>
+                    <br />
+                    <span class="description" id="<?php echo esc_attr($lunarshield_option_id . '_hint'); ?>"><?php echo esc_html($lunarshield_option['hint']); ?></span>
+                </p>
+            <?php endforeach; ?>
+        </fieldset>
+        <?php if (!empty($proxy_without_addresses)) : ?>
+            <div class="notice notice-warning inline">
+                <p><?php echo esc_html__('You chose another proxy but haven\'t listed its addresses, so LunarShield still sees every visitor as the proxy. Add your proxy\'s addresses under Advanced.', 'lunarshield'); ?></p>
+            </div>
+        <?php endif; ?>
+
     <?php elseif ($lunarshield_type === 'client_ip_status') : ?>
         <?php
+        $lunarshield_detected = isset($detected) ? (string) $detected : 'direct';
         $lunarshield_connection_ip = isset($connection_ip) ? (string) $connection_ip : '';
-        $lunarshield_client_ip = isset($client_ip) ? (string) $client_ip : '';
         ?>
         <p id="<?php echo esc_attr($lunarshield_id); ?>">
             <?php
-            printf(
-                /* translators: 1: IP address of the connection, 2: IP address LunarShield uses for the visitor */
-                esc_html__('Your connection comes from %1$s. LunarShield identifies you as %2$s.', 'lunarshield'),
-                '<code>' . esc_html($lunarshield_connection_ip !== '' ? $lunarshield_connection_ip : '—') . '</code>',
-                '<code>' . esc_html($lunarshield_client_ip !== '' ? $lunarshield_client_ip : '—') . '</code>'
-            );
+            if ($lunarshield_detected === 'cloudflare') {
+                echo esc_html__('Your visit just now came through Cloudflare.', 'lunarshield');
+            } elseif ($lunarshield_detected === 'proxy') {
+                printf(
+                    /* translators: %s: IP address of the proxy */
+                    esc_html__('Your visit just now came through a proxy at %s.', 'lunarshield'),
+                    '<code>' . esc_html($lunarshield_connection_ip) . '</code>'
+                );
+            } else {
+                echo esc_html__('Your visit just now came straight to your server, not through a proxy.', 'lunarshield');
+            }
             ?>
         </p>
-        <?php if (!empty($suggest_cloudflare)) : ?>
+        <?php if (!empty($mismatch)) : ?>
             <div class="notice notice-warning inline">
-                <p>
-                    <?php echo esc_html__('This request came through Cloudflare\'s network. If this site uses Cloudflare\'s proxy, use the Cloudflare settings so LunarShield sees each visitor\'s real IP. Otherwise, leave this as it is.', 'lunarshield'); ?>
-                </p>
-                <p>
-                    <a class="button" href="<?php echo esc_url(isset($use_cloudflare_url) ? (string) $use_cloudflare_url : ''); ?>">
-                        <?php echo esc_html__('Use Cloudflare settings', 'lunarshield'); ?>
-                    </a>
-                </p>
+                <p><?php echo esc_html__('This doesn\'t match your answer above. If you aren\'t sure, choose the recommended option.', 'lunarshield'); ?></p>
+                <?php if (!empty($suggest_cloudflare)) : ?>
+                    <p>
+                        <a class="button" href="<?php echo esc_url(isset($use_cloudflare_url) ? (string) $use_cloudflare_url : ''); ?>">
+                            <?php echo esc_html__('Use Cloudflare settings', 'lunarshield'); ?>
+                        </a>
+                    </p>
+                <?php endif; ?>
             </div>
         <?php endif; ?>
-        <?php if (!empty($header_without_trusted_proxies)) : ?>
-            <div class="notice notice-warning inline">
-                <p>
-                    <?php echo esc_html__('A forwarded header is selected, but no proxies are trusted, so LunarShield still uses the connection address. Turn on "Trust Cloudflare" or add your proxies below.', 'lunarshield'); ?>
-                </p>
-            </div>
-        <?php endif; ?>
+
+    <?php elseif ($lunarshield_type === 'client_ip_seen') : ?>
+        <?php $lunarshield_client_ip = isset($client_ip) ? (string) $client_ip : ''; ?>
+        <p id="<?php echo esc_attr($lunarshield_id); ?>"><code><?php echo esc_html($lunarshield_client_ip !== '' ? $lunarshield_client_ip : '—'); ?></code></p>
 
     <?php else : ?>
         <?php
@@ -198,10 +238,13 @@ if ($lunarshield_mode === 'field_only') :
                 name="<?php echo esc_attr($option_key); ?>[<?php echo esc_attr($field); ?>]"
                 value="1"
                 <?php checked($lunarshield_enabled); ?>
+                <?php if ($lunarshield_desc_id !== '') : ?>aria-describedby="<?php echo esc_attr($lunarshield_desc_id); ?>"<?php endif; ?>
             />
             <span class="lunarshield-toggle__ui" aria-hidden="true"></span>
-            <span class="lunarshield-toggle__text">
-                <?php echo esc_html($lunarshield_enabled ? 'Enabled' : 'Disabled'); ?>
+            <?php // Both words; CSS shows the one matching the checkbox, so it's never stale. The checkbox announces its own state. ?>
+            <span class="lunarshield-toggle__text" aria-hidden="true">
+                <span class="lunarshield-toggle__on"><?php echo esc_html__('Enabled', 'lunarshield'); ?></span>
+                <span class="lunarshield-toggle__off"><?php echo esc_html__('Disabled', 'lunarshield'); ?></span>
             </span>
         </label>
         <?php if (!empty($status)) : ?>
@@ -224,7 +267,7 @@ if ($lunarshield_mode === 'field_only') :
             ],
         ];
         ?>
-        <p class="description"><?php echo wp_kses((string) $description, $lunarshield_allowed); ?></p>
+        <p class="description" id="<?php echo esc_attr($lunarshield_desc_id); ?>"><?php echo wp_kses((string) $description, $lunarshield_allowed); ?></p>
     <?php endif; ?>
 
     <?php return; ?>
@@ -255,6 +298,11 @@ if ($lunarshield_mode === 'field_only') :
             ><?php echo esc_html($lunarshield_tab['label']); ?></a>
         <?php endforeach; ?>
     </nav>
+
+    <?php
+    // "At a glance" (first tab only): uses $glance from this template's data.
+    require __DIR__ . '/at-a-glance.php';
+    ?>
 
     <p class="lunarshield-tab-intro"><?php echo esc_html($intro); ?></p>
 

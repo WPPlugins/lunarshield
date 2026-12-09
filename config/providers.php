@@ -12,6 +12,7 @@ use MoonBaseOneIT\LunarShield\Application\Providers\DomainProvider;
 use MoonBaseOneIT\LunarShield\Application\Providers\EventsProvider;
 use MoonBaseOneIT\LunarShield\Application\Providers\HideWpVersionProvider;
 use MoonBaseOneIT\LunarShield\Application\Providers\InfrastructureProvider;
+use MoonBaseOneIT\LunarShield\Application\Providers\IpNoticeProvider;
 use MoonBaseOneIT\LunarShield\Application\Providers\LoggingProvider;
 use MoonBaseOneIT\LunarShield\Application\Providers\LoginEventsProvider;
 use MoonBaseOneIT\LunarShield\Application\Providers\PrivacyProvider;
@@ -29,6 +30,7 @@ return [
     ActivationProvider::class,
     AdminReportsProvider::class,
     AdminSettingsProvider::class,
+    IpNoticeProvider::class,
     HideWpVersionProvider::class,
     UploadsPhpExecutionProvider::class,
     RateLimiterProvider::class,

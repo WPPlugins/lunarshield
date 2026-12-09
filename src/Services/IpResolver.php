@@ -10,6 +10,7 @@ use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\ClientIpPolicy;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\CloudflareRangeSource;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\IpRange;
+use MoonBaseOneIT\LunarShield\Services\ClientIp\VisitorRoute;
 
 /**
  * The one place that reads the client's address from the request.
@@ -48,6 +49,27 @@ final class IpResolver
     {
         return (new ClientIpPolicy(ClientIpPolicy::SOURCE_REMOTE_ADDR, $this->cloudflare->ranges()))
             ->isTrustedProxy($this->connectionAddress());
+    }
+
+    /**
+     * How this request seems to have arrived, for the Visitor IP tab's "What we see" line. Display
+     * only: it is a hint for the admin, never used to resolve an address. Only the connection
+     * address can't be faked, so a header alone never counts as Cloudflare.
+     *
+     * @return VisitorRoute::DIRECT|VisitorRoute::CLOUDFLARE|VisitorRoute::PROXY
+     */
+    public function connectionRoute(): string
+    {
+        if ($this->connectionIsFromCloudflare()) {
+            return VisitorRoute::CLOUDFLARE;
+        }
+
+        $connection = $this->connectionAddress();
+        $isInternal = $connection !== ''
+            && filter_var($connection, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+        $hasForwardedHeader = $this->serverValue('HTTP_X_FORWARDED_FOR') !== '' || $this->serverValue('HTTP_X_REAL_IP') !== '';
+
+        return $isInternal && $hasForwardedHeader ? VisitorRoute::PROXY : VisitorRoute::DIRECT;
     }
 
     private function policy(): ClientIpPolicy

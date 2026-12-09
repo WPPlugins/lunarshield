@@ -28,12 +28,22 @@ final class ClientIpSettings
             ? self::parseRanges($input['trusted_proxies'])
             : (is_array($current['trusted_proxies'] ?? null) ? array_values($current['trusted_proxies']) : []);
 
-        return [
+        $sanitized = [
             'client_ip_source' => in_array($source, ClientIpPolicy::SOURCES, true) ? $source : ClientIpPolicy::SOURCE_REMOTE_ADDR,
             'trust_cloudflare' => !empty($input['trust_cloudflare']),
             'cloudflare_ranges_auto_update' => !empty($input['cloudflare_ranges_auto_update']),
             'trusted_proxies' => $proxies,
         ];
+
+        // The settings form sends the "How do visitors reach your site?" answer; code that saves
+        // the whole settings array doesn't, and keeps setting the fields directly.
+        if (!array_key_exists(VisitorRoute::FIELD, $input)) {
+            return $sanitized;
+        }
+
+        $route = is_string($input[VisitorRoute::FIELD]) ? $input[VisitorRoute::FIELD] : '';
+
+        return VisitorRoute::apply($route, $sanitized);
     }
 
     /**

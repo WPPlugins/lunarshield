@@ -12,6 +12,8 @@ use MoonBaseOneIT\LunarShield\Infrastructure\Settings\WpOptionsSettingsRepositor
 use MoonBaseOneIT\LunarShield\Controllers\ReportsController;
 use MoonBaseOneIT\LunarShield\Application\Services\EventRetention;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\ClientIpSettings;
+use MoonBaseOneIT\LunarShield\Services\IpResolver;
+use MoonBaseOneIT\LunarShield\Services\Settings\AtAGlance;
 use MoonBaseOneIT\LunarShield\Services\Syslog\SyslogSettings;
 
 
@@ -24,7 +26,8 @@ final class SettingsController
     public function __construct(
         private readonly SettingsRepositoryInterface $settings,
         private readonly RendererInterface $renderer,
-        private readonly ReportsController $reportsController
+        private readonly ReportsController $reportsController,
+        private readonly IpResolver $ipResolver
     ) {
     }
 
@@ -74,7 +77,8 @@ final class SettingsController
             __('Hide your WordPress version', 'lunarshield'),
             [$this, 'renderHideVersionField'],
             SettingsTabs::page('hardening'),
-            'lunarshield_security_section'
+            'lunarshield_security_section',
+            ['label_for' => 'lunarshield_hide_wp_version']
         );
 
         add_settings_field(
@@ -82,7 +86,8 @@ final class SettingsController
             __('Block PHP in the uploads folder', 'lunarshield'),
             [$this, 'renderDisableUploadsPhpExecutionField'],
             SettingsTabs::page('hardening'),
-            'lunarshield_security_section'
+            'lunarshield_security_section',
+            ['label_for' => 'lunarshield_disable_uploads_php_execution']
         );
 
         // Rate Limiter
@@ -98,7 +103,8 @@ final class SettingsController
             __('Limit login attempts', 'lunarshield'),
             [$this, 'renderRateLimiterEnabledField'],
             SettingsTabs::page('login'),
-            'lunarshield_rate_limiter_section'
+            'lunarshield_rate_limiter_section',
+            ['label_for' => 'lunarshield_rate_limiter_enabled']
         );
 
         add_settings_field(
@@ -106,7 +112,8 @@ final class SettingsController
             __('Wrong passwords allowed', 'lunarshield'),
             [$this, 'renderRateLimiterAttemptsField'],
             SettingsTabs::page('login'),
-            'lunarshield_rate_limiter_section'
+            'lunarshield_rate_limiter_section',
+            ['label_for' => 'lunarshield_rate_limiter_attempts']
         );
 
         add_settings_field(
@@ -114,7 +121,8 @@ final class SettingsController
             __('Counting period (seconds)', 'lunarshield'),
             [$this, 'renderRateLimiterWindowField'],
             SettingsTabs::page('login'),
-            'lunarshield_rate_limiter_section'
+            'lunarshield_rate_limiter_section',
+            ['label_for' => 'lunarshield_rate_limiter_window_seconds']
         );
 
         // Logging
@@ -130,7 +138,8 @@ final class SettingsController
             __('Write events to the server log', 'lunarshield'),
             [$this, 'renderLoggingEnabledField'],
             SettingsTabs::page('logging'),
-            'lunarshield_logging_section'
+            'lunarshield_logging_section',
+            ['label_for' => 'lunarshield_logging_enabled']
         );
 
         add_settings_field(
@@ -138,7 +147,8 @@ final class SettingsController
             __('Which events', 'lunarshield'),
             [$this, 'renderLoggingLevelField'],
             SettingsTabs::page('logging'),
-            'lunarshield_logging_section'
+            'lunarshield_logging_section',
+            ['label_for' => 'lunarshield_logging_level']
         );
 
         // Reports
@@ -154,7 +164,8 @@ final class SettingsController
             __('Keep events for (days)', 'lunarshield'),
             [$this, 'renderEventRetentionField'],
             SettingsTabs::page('reports-privacy'),
-            'lunarshield_reports_section'
+            'lunarshield_reports_section',
+            ['label_for' => 'lunarshield_' . EventRetention::SETTING]
         );
 
         add_settings_field(
@@ -162,7 +173,8 @@ final class SettingsController
             __('Shorten IP addresses', 'lunarshield'),
             [$this, 'renderAnonymizeIpsField'],
             SettingsTabs::page('reports-privacy'),
-            'lunarshield_reports_section'
+            'lunarshield_reports_section',
+            ['label_for' => 'lunarshield_anonymize_ips']
         );
 
     }
@@ -281,13 +293,36 @@ final class SettingsController
             'tab_page' => SettingsTabs::page($tab),
             'tab_field' => SettingsTabs::FIELD,
             'intro' => SettingsTabs::intro($tab),
-            'tabs' => array_map(static fn (string $slug): array => [
+            'tabs' => array_map(fn (string $slug): array => [
                 'slug' => $slug,
                 'label' => SettingsTabs::label($slug),
-                'url' => add_query_arg(['tab' => $slug], admin_url('admin.php?page=' . self::PAGE_SLUG)),
+                'url' => $this->tabUrl($slug),
                 'current' => $slug === $tab,
             ], SettingsTabs::slugs()),
+            'glance' => $tab === SettingsTabs::DEFAULT ? $this->glance() : [],
         ]);
+    }
+
+    /**
+     * The "At a glance" rows (Settings v2 S4), shown on the first tab only.
+     *
+     * @return list<array{tab: string, label: string, url: ?string, status: string, hints: list<string>, number: int, total: int}>
+     */
+    private function glance(): array
+    {
+        // Set by WordPress from SERVER_SOFTWARE (wp-includes/vars.php).
+        $isNginx = !empty($GLOBALS['is_nginx']);
+        $rows = AtAGlance::rows($this->settings->getAll(), $this->ipResolver->connectionRoute(), $isNginx);
+
+        return array_map(fn (array $row): array => $row + [
+            'label' => SettingsTabs::label($row['tab']),
+            'url' => $row['tab'] === SettingsTabs::DEFAULT ? null : $this->tabUrl($row['tab']),
+        ], $rows);
+    }
+
+    private function tabUrl(string $slug): string
+    {
+        return add_query_arg(['tab' => $slug], admin_url('admin.php?page=' . self::PAGE_SLUG));
     }
 
     public function enqueueAssets(string $hook): void

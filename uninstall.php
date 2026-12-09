@@ -54,6 +54,8 @@ function lunarshield_cleanup_network_data(): void
     $wpdb->query($wpdb->prepare('DROP TABLE IF EXISTS %i', $wpdb->base_prefix . 'lunarshield_events')); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL -- uninstall removes the plugin's own table; there is no API for it.
     delete_site_option('lunarshield_db_version');
     delete_site_option('lunarshield_migration_lock');
+    // Users are shared by the network: the Visitor IP notice dismissals, every user at once.
+    delete_metadata('user', 0, 'lunarshield_ip_notice_dismissed', '', true);
 }
 
 // Uninstall runs once for the whole network, so every site's own data is removed here, loading

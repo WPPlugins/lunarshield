@@ -12,6 +12,7 @@ use MoonBaseOneIT\LunarShield\Application\Contracts\EventQueryInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\EventStatsInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\EventStoreInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\EventStreamInterface;
+use MoonBaseOneIT\LunarShield\Application\Contracts\NoticeDismissalStoreInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\PersonalDataEventsInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\RequestContextInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\ServiceProviderInterface;
@@ -33,6 +34,7 @@ use MoonBaseOneIT\LunarShield\Infrastructure\Http\WpHttpClient;
 use MoonBaseOneIT\LunarShield\Infrastructure\Http\WpRequestContext;
 use MoonBaseOneIT\LunarShield\Infrastructure\Logging\ErrorLogWriterInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\Logging\PhpErrorLogWriter;
+use MoonBaseOneIT\LunarShield\Infrastructure\Notices\WpUserMetaNoticeDismissalStore;
 use MoonBaseOneIT\LunarShield\Infrastructure\RateLimit\RateLimitStoreInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\RateLimit\TransientRateLimitStore;
 use MoonBaseOneIT\LunarShield\Infrastructure\Syslog\SocketSyslogTransport;
@@ -169,6 +171,7 @@ final class InfrastructureProvider implements ServiceProviderInterface
 
         $container->bind(DownloadInterface::class, static fn (): object => new WpDownload());
         $container->bind(SyslogDeliveryStoreInterface::class, static fn (): object => new WpOptionSyslogDeliveryStore());
+        $container->bind(NoticeDismissalStoreInterface::class, static fn (): object => new WpUserMetaNoticeDismissalStore());
         $container->bind(SyslogTransportInterface::class, static fn (): object => new SocketSyslogTransport(ABSPATH . WPINC . '/certificates/ca-bundle.crt'));
     }
 }

@@ -2,9 +2,9 @@
 Contributors: moonbaseoneit
 Tags: security, hardening, login, rate-limiter
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -37,16 +37,17 @@ No. End users can install and configure LunarShield from WordPress admin.
 
 = My site is behind Cloudflare or a proxy. What should I set? =
 
-Go to LunarShield → Settings → Visitor IP. The "Detected IP" row shows the address your
-request came from and the address LunarShield uses for you. If your site uses Cloudflare's proxy
-(orange cloud), click "Use Cloudflare settings". For your own load balancer or reverse proxy, choose
-the header it sets (usually X-Forwarded-For) and add its IP addresses under "Trusted proxies".
-Headers are only believed for requests that arrive from a trusted proxy, so visitors cannot fake
-their address. Leave the default if your site is not behind a proxy.
+Go to LunarShield → Settings → Visitor IP and answer "How do visitors reach your site?". "What we
+see" shows how your own visit arrived, and LunarShield marks the matching answer as recommended.
+Choose "Through Cloudflare" if your site uses Cloudflare's proxy (orange cloud). For your own load
+balancer or reverse proxy, choose "Through another proxy or load balancer", then under Advanced
+pick the header it sets (usually X-Forwarded-For) and list its IP addresses. Headers are only
+believed for requests that arrive from those addresses, so visitors cannot fake their address.
+Choose "Directly" if your site is not behind a proxy.
 
 = Does LunarShield contact any outside service? =
 
-Only if you turn on "Update Cloudflare ranges" or remote syslog. Both are off by default. See External services below.
+Only if you turn on "Keep Cloudflare's address list up to date" or remote syslog. Both are off by default. See External services below.
 
 = What personal data does LunarShield store? =
 
@@ -61,8 +62,8 @@ Not yet. Multisite support is planned for a future release.
 LunarShield works without contacting any outside service. One optional setting uses Cloudflare:
 
 * **What:** Cloudflare's list of its own IP address ranges, from `https://api.cloudflare.com/client/v4/ips`.
-* **Why:** so that, when "Trust Cloudflare" is on, a range Cloudflare adds is recognised before the next LunarShield update. Without it, LunarShield uses the list bundled with the plugin.
-* **When:** once a week, only while both "Trust Cloudflare" and "Update Cloudflare ranges" are turned on under LunarShield → Settings → Visitor IP. Both are off by default.
+* **Why:** so that, when your site is set to reach visitors through Cloudflare, a range Cloudflare adds is recognised before the next LunarShield update. Without it, LunarShield uses the list bundled with the plugin.
+* **When:** once a week, only while Cloudflare is trusted (the "Through Cloudflare" answer, or "Also trust Cloudflare") and "Keep Cloudflare's address list up to date" is turned on under LunarShield → Settings → Visitor IP → Advanced. It is off by default.
 * **What is sent:** a plain request for the list, with the user agent `LunarShield/<version>`. No information about your site, its visitors or its users is sent. As with any web request, Cloudflare sees your server's IP address.
 * Cloudflare's [terms of use](https://www.cloudflare.com/website-terms/) and [privacy policy](https://www.cloudflare.com/privacypolicy/).
 
@@ -74,6 +75,14 @@ LunarShield can also send security events to a syslog server you choose (your ow
 * **What is sent:** each security event, in the standard RFC 5424 format: the time, the event type, the IP address (shortened if "Shorten IP addresses" is on), the username tried, the user ID, the sign-in method, the browser's user agent and your site's host name. Passwords are never sent. Choose TLS (encrypted, and the server's certificate is checked) whenever your server supports it; TCP and UDP are not encrypted, so use them only when the server is on a private network or VPN. Events are sent within moments of happening, after the page has loaded, and retried every 15 minutes while the server can't be reached. The server keeps these events under its own retention settings.
 
 == Changelog ==
+
+= 1.3.0 =
+
+* New: The Visitor IP tab asks one question, "How do visitors reach your site?": Directly, Through Cloudflare, or Through another proxy or load balancer. LunarShield sets up the details for you, "What we see" shows how your own visit arrived, and the proxy details are under Advanced.
+* New: If your own visit shows the Visitor IP answer is wrong (for example, your site is behind Cloudflare but set to Directly), a notice on the Dashboard and LunarShield pages explains it, with a one-click "Use Cloudflare settings". Once dismissed, it stays hidden until something changes.
+* New: "At a glance" at the top of the Login protection tab shows each area's status and what we recommend, with a link to its tab.
+* Accessibility: Every settings field now has a proper label for screen readers, and IP addresses on the Reports page have enough contrast (WCAG 2.2 AA).
+* Tested with WordPress 7.2.
 
 = 1.2.0 =
 
@@ -109,6 +118,10 @@ LunarShield can also send security events to a syslog server you choose (your ow
 * Initial stable release.
 
 == Upgrade Notice ==
+
+= 1.3.0 =
+
+Easier Visitor IP setup with one question and a warning when the answer looks wrong, an "At a glance" summary on the settings page, and accessibility fixes. Tested with WordPress 7.2.
 
 = 1.2.0 =
 
