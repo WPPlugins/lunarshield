@@ -7,6 +7,7 @@ namespace MoonBaseOneIT\LunarShield\Services;
 defined('ABSPATH') || exit;
 
 use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
+use MoonBaseOneIT\LunarShield\Services\ClientIp\AutomaticClientIp;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\ClientIpPolicy;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\CloudflareRangeSource;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\IpRange;
@@ -34,7 +35,35 @@ final class IpResolver
 
     public function resolve(): string
     {
+        if ($this->settings->get('client_ip_source') === ClientIpPolicy::SOURCE_AUTOMATIC) {
+            return $this->automatic()->resolve($this->serverValue('REMOTE_ADDR'), $this->forwardedHeaders());
+        }
+
         return $this->policy()->resolve($this->serverValue('REMOTE_ADDR'), $this->forwardedHeaders());
+    }
+
+    /**
+     * What this visit shows about how addresses reach WordPress (AutomaticClientIp::FOUND_*), for
+     * the Visitor IP tab, its notice and "At a glance".
+     */
+    public function finding(): string
+    {
+        return $this->automatic()->finding($this->serverValue('REMOTE_ADDR'), $this->forwardedHeaders());
+    }
+
+    /**
+     * The addresses this visit could be from, for the owner to pick when the finding is unclear.
+     *
+     * @return list<array{source: string, address: string}>
+     */
+    public function candidates(): array
+    {
+        return $this->automatic()->candidates($this->serverValue('REMOTE_ADDR'), $this->forwardedHeaders());
+    }
+
+    private function automatic(): AutomaticClientIp
+    {
+        return new AutomaticClientIp($this->cloudflare->ranges());
     }
 
     /**
@@ -52,7 +81,7 @@ final class IpResolver
     }
 
     /**
-     * How this request seems to have arrived, for the Visitor IP tab's "What we see" line. Display
+     * How this request seems to have arrived, for the Visitor IP tab's mismatch line. Display
      * only: it is a hint for the admin, never used to resolve an address. Only the connection
      * address can't be faked, so a header alone never counts as Cloudflare.
      *

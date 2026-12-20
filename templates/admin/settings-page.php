@@ -141,7 +141,7 @@ if ($lunarshield_mode === 'field_only') :
             </a>
             <p class="description"><?php echo esc_html__('Sends a test message, with no personal data, to the saved server. Save your changes first.', 'lunarshield'); ?></p>
             <?php if (isset($lunarshield_results[$lunarshield_result])) : ?>
-                <div class="notice notice-<?php echo esc_attr($lunarshield_results[$lunarshield_result][0]); ?> inline" role="status">
+                <div class="notice notice-<?php echo esc_attr($lunarshield_results[$lunarshield_result][0]); ?> inline" role="status" data-lunarshield-announce>
                     <p><?php echo esc_html($lunarshield_results[$lunarshield_result][1]); ?></p>
                 </div>
             <?php endif; ?>
@@ -191,27 +191,77 @@ if ($lunarshield_mode === 'field_only') :
 
     <?php elseif ($lunarshield_type === 'client_ip_status') : ?>
         <?php
-        $lunarshield_detected = isset($detected) ? (string) $detected : 'direct';
+        // What this visit shows (AutomaticClientIp::FOUND_*). On a Manual answer only the first
+        // sentence: the second describes what Automatic does.
+        $lunarshield_finding = isset($finding) ? (string) $finding : 'real';
+        $lunarshield_automatic = !empty($automatic);
         $lunarshield_connection_ip = isset($connection_ip) ? (string) $connection_ip : '';
+        /** @var list<array{source: string, address: string, url: string}> $lunarshield_candidates */
+        $lunarshield_candidates = isset($candidates) && is_array($candidates) ? $candidates : [];
+        $lunarshield_sources = [
+            'remote_addr' => __('from the connection to your server', 'lunarshield'),
+            'cf-connecting-ip' => __('from Cloudflare\'s header (CF-Connecting-IP)', 'lunarshield'),
+            'x-forwarded-for' => __('from the X-Forwarded-For header', 'lunarshield'),
+            'x-real-ip' => __('from the X-Real-IP header', 'lunarshield'),
+        ];
         ?>
         <p id="<?php echo esc_attr($lunarshield_id); ?>">
             <?php
-            if ($lunarshield_detected === 'cloudflare') {
-                echo esc_html__('Your visit just now came through Cloudflare.', 'lunarshield');
-            } elseif ($lunarshield_detected === 'proxy') {
+            if ($lunarshield_finding === 'cloudflare') {
+                echo esc_html__('Your site is behind Cloudflare.', 'lunarshield');
+                if ($lunarshield_automatic) {
+                    echo ' ' . esc_html__('LunarShield reads each visitor\'s address from Cloudflare, and only on connections that really come from Cloudflare.', 'lunarshield');
+                }
+            } elseif ($lunarshield_finding === 'host_proxy') {
                 printf(
-                    /* translators: %s: IP address of the proxy */
-                    esc_html__('Your visit just now came through a proxy at %s.', 'lunarshield'),
+                    /* translators: %s: IP address of the host's proxy */
+                    esc_html__('Your site is behind a proxy on your host\'s network (%s).', 'lunarshield'),
                     '<code>' . esc_html($lunarshield_connection_ip) . '</code>'
                 );
+                if ($lunarshield_automatic) {
+                    echo ' ' . esc_html__('LunarShield reads each visitor\'s address from it.', 'lunarshield');
+                }
+            } elseif ($lunarshield_finding === 'local') {
+                printf(
+                    /* translators: %s: IP address the visit came from */
+                    esc_html__('This visit came from %s, which is normal on a local development site. On a live site, ask your host why visitors\' addresses aren\'t reaching WordPress.', 'lunarshield'),
+                    '<code>' . esc_html($lunarshield_connection_ip) . '</code>'
+                );
+            } elseif ($lunarshield_finding === 'unclear') {
+                echo esc_html__('LunarShield can\'t tell which of these addresses is yours. Choose the one that matches "what is my IP" in this browser (a VPN or iCloud Private Relay changes what it shows).', 'lunarshield');
             } else {
-                echo esc_html__('Your visit just now came straight to your server, not through a proxy.', 'lunarshield');
+                echo esc_html__('Visitors\' real addresses are reaching WordPress.', 'lunarshield');
+                if ($lunarshield_automatic) {
+                    echo ' ' . esc_html__('Nothing to set up.', 'lunarshield');
+                }
             }
             ?>
         </p>
+        <?php if ($lunarshield_candidates !== []) : ?>
+            <ul class="lunarshield-candidates">
+                <?php foreach ($lunarshield_candidates as $lunarshield_candidate) : ?>
+                    <li>
+                        <code><?php echo esc_html($lunarshield_candidate['address']); ?></code>
+                        <span class="description"><?php echo esc_html($lunarshield_sources[$lunarshield_candidate['source']] ?? ''); ?></span>
+                        <a class="button" href="<?php echo esc_url($lunarshield_candidate['url']); ?>"><?php echo esc_html__('This is my address', 'lunarshield'); ?><span class="screen-reader-text"> <?php echo esc_html($lunarshield_candidate['address']); ?></span></a>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+            <?php if (array_diff(array_column($lunarshield_candidates, 'source'), ['remote_addr']) !== []) : ?>
+                <p class="description">
+                    <?php
+                    printf(
+                        /* translators: %s: the address of the server this visit came through, e.g. 203.0.113.10 */
+                        esc_html__('If you choose an address from a header, LunarShield will trust that header only when it comes from %s, the server your visit came through. Choose it only if that server belongs to your host or your proxy.', 'lunarshield'),
+                        '<code>' . esc_html($lunarshield_connection_ip) . '</code>'
+                    );
+                    ?>
+                </p>
+            <?php endif; ?>
+        <?php endif; ?>
         <?php if (!empty($mismatch)) : ?>
             <div class="notice notice-warning inline">
-                <p><?php echo esc_html__('This doesn\'t match your answer above. If you aren\'t sure, choose the recommended option.', 'lunarshield'); ?></p>
+                <p><?php echo esc_html__('This doesn\'t match your choice under Advanced. Automatic avoids this.', 'lunarshield'); ?></p>
                 <?php if (!empty($suggest_cloudflare)) : ?>
                     <p>
                         <a class="button" href="<?php echo esc_url(isset($use_cloudflare_url) ? (string) $use_cloudflare_url : ''); ?>">

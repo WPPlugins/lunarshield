@@ -7,6 +7,7 @@ namespace MoonBaseOneIT\LunarShield\Services\Settings;
 defined('ABSPATH') || exit;
 
 use MoonBaseOneIT\LunarShield\Application\Services\EventRetention;
+use MoonBaseOneIT\LunarShield\Services\ClientIp\AutomaticClientIp;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\RouteMismatch;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\VisitorRoute;
 use MoonBaseOneIT\LunarShield\Services\Syslog\SyslogSettings;
@@ -23,6 +24,8 @@ final class AtAGlance
     public const HINT_ROUTE_MISMATCH = 'route_mismatch';
     public const HINT_NO_PROXIES = 'no_proxies';
     public const HINT_NGINX_RULE = 'nginx_rule';
+    public const HINT_UNCLEAR = 'unclear';
+    public const HINT_NOT_REACHING = 'not_reaching';
 
     /** Statuses; the Visitor IP row uses VisitorRoute::* instead. */
     public const STATUS_ON = 'on';
@@ -40,13 +43,20 @@ final class AtAGlance
      * @param array<string, mixed> $settings      stored settings
      * @param string               $detectedRoute how this visit arrived (VisitorRoute::*)
      * @param bool                 $isNginx       whether the web server is Nginx
+     * @param string               $finding       what this visit shows (AutomaticClientIp::FOUND_*)
+     * @param bool                 $isLive        false on a local or development site
      * @return list<array{tab: string, status: string, hints: list<string>, number: int, total: int}>
      */
-    public static function rows(array $settings, string $detectedRoute, bool $isNginx): array
-    {
+    public static function rows(
+        array $settings,
+        string $detectedRoute,
+        bool $isNginx,
+        string $finding = AutomaticClientIp::FOUND_REAL,
+        bool $isLive = true
+    ): array {
         return [
             self::login($settings),
-            self::visitorIp($settings, $detectedRoute),
+            self::visitorIp($settings, $detectedRoute, $finding, $isLive),
             self::hardening($settings, $isNginx),
             self::reports($settings),
             self::logging($settings),
@@ -68,12 +78,19 @@ final class AtAGlance
      * @param array<string, mixed> $settings
      * @return array{tab: string, status: string, hints: list<string>, number: int, total: int}
      */
-    private static function visitorIp(array $settings, string $detectedRoute): array
+    private static function visitorIp(array $settings, string $detectedRoute, string $finding, bool $isLive): array
     {
         $answer = VisitorRoute::fromSettings($settings);
         $hints = [];
 
-        if (RouteMismatch::between($detectedRoute, $answer) !== null) {
+        if ($answer === VisitorRoute::AUTOMATIC) {
+            // Same rule as the notice (IpNoticeController): only what Automatic can't sort out.
+            if ($finding === AutomaticClientIp::FOUND_UNCLEAR) {
+                $hints[] = self::HINT_UNCLEAR;
+            } elseif ($finding === AutomaticClientIp::FOUND_LOCAL && $isLive) {
+                $hints[] = self::HINT_NOT_REACHING;
+            }
+        } elseif (RouteMismatch::between($detectedRoute, $answer) !== null) {
             $hints[] = self::HINT_ROUTE_MISMATCH;
         } elseif (VisitorRoute::proxyWithoutAddresses($settings)) {
             $hints[] = self::HINT_NO_PROXIES;

@@ -10,10 +10,12 @@ use MoonBaseOneIT\LunarShield\Application\Contracts\RendererInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\ClientIp\CloudflareRangesStoreInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\Settings\WpOptionsSettingsRepository;
+use MoonBaseOneIT\LunarShield\Services\ClientIp\AutomaticClientIp;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\ClientIpPolicy;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\ClientIpSettings;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\CloudflareRanges;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\CloudflareRangeSource;
+use MoonBaseOneIT\LunarShield\Services\ClientIp\IpRange;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\VisitorRoute;
 use MoonBaseOneIT\LunarShield\Services\IpResolver;
 
@@ -27,6 +29,7 @@ final class ClientIpSettingsController
 {
     public const SECTION = 'lunarshield_client_ip_section';
     public const ADVANCED_SECTION = 'lunarshield_client_ip_advanced';
+    public const ACTION_CHOOSE_ADDRESS = 'lunarshield_choose_address';
     public const ACTION_USE_CLOUDFLARE = 'lunarshield_use_cloudflare';
 
     private const PAGE_SLUG = 'lunarshield';
@@ -47,19 +50,19 @@ final class ClientIpSettingsController
 
         add_settings_section(self::SECTION, __('How visitors reach your site', 'lunarshield'), static fn () => null, $page);
         $this->addFields(self::SECTION, [
-            VisitorRoute::FIELD => [__('How do visitors reach your site?', 'lunarshield'), 'renderRouteField'],
-            'client_ip_status' => [__('What we see', 'lunarshield'), 'renderStatusField'],
-            'client_ip_seen' => [__('Your IP as LunarShield sees it', 'lunarshield'), 'renderSeenField'],
+            'client_ip_status' => [__('What LunarShield found', 'lunarshield'), 'renderStatusField'],
+            'client_ip_seen' => [__('Your address on this visit', 'lunarshield'), 'renderSeenField'],
         ]);
 
         // A <details> element around the section (WordPress 6.1+ before/after_section), so the
-        // proxy details stay out of the way without any script.
-        $open = $this->route() === VisitorRoute::PROXY ? ' open' : '';
+        // answers stay out of the way without any script. Open for a Manual answer, so it's seen.
+        $open = $this->route() !== VisitorRoute::AUTOMATIC ? ' open' : '';
         add_settings_section(self::ADVANCED_SECTION, '', static fn () => null, $page, [
             'before_section' => '<details class="lunarshield-advanced"' . $open . '><summary>' . esc_html__('Advanced', 'lunarshield') . '</summary>',
             'after_section' => '</details>',
         ]);
         $this->addFields(self::ADVANCED_SECTION, [
+            VisitorRoute::FIELD => [self::routeTitle(), 'renderRouteField'],
             'client_ip_source' => [__('Header with the visitor\'s address', 'lunarshield'), 'renderSourceField'],
             'trusted_proxies' => [__('Your proxies\' addresses', 'lunarshield'), 'renderTrustedProxiesField'],
             'trust_cloudflare' => [__('Also trust Cloudflare', 'lunarshield'), 'renderTrustCloudflareField'],
@@ -70,10 +73,13 @@ final class ClientIpSettingsController
     public function renderRouteField(): void
     {
         $route = $this->route();
-        $detected = $this->ipResolver->connectionRoute();
         $choices = [
+            VisitorRoute::AUTOMATIC => [
+                __('Automatic', 'lunarshield'),
+                __('LunarShield works out each visitor\'s address from how the visit arrives. Choose another option only if your host told you to.', 'lunarshield'),
+            ],
             VisitorRoute::DIRECT => [
-                __('Directly (most sites)', 'lunarshield'),
+                __('Directly', 'lunarshield'),
                 __('Visitors connect straight to your web server. Choose this unless your site uses one of the services below.', 'lunarshield'),
             ],
             VisitorRoute::CLOUDFLARE => [
@@ -88,7 +94,7 @@ final class ClientIpSettingsController
 
         $options = [];
         foreach ($choices as $value => [$label, $hint]) {
-            if ($value === $detected) {
+            if ($value === VisitorRoute::AUTOMATIC) {
                 /* translators: %s: one of the answers to "How do visitors reach your site?" */
                 $label = sprintf(__('%s (recommended)', 'lunarshield'), $label);
             }
@@ -97,7 +103,7 @@ final class ClientIpSettingsController
 
         $this->renderField('radios', [
             'field' => VisitorRoute::FIELD,
-            'legend' => __('How do visitors reach your site?', 'lunarshield'),
+            'legend' => self::routeTitle(),
             'value' => $route,
             'options' => $options,
             'proxy_without_addresses' => VisitorRoute::proxyWithoutAddresses($this->settings->getAll()),
@@ -109,12 +115,27 @@ final class ClientIpSettingsController
         $route = $this->route();
         $detected = $this->ipResolver->connectionRoute();
 
+        $finding = $this->ipResolver->finding();
+        $candidates = [];
+        if ($finding === AutomaticClientIp::FOUND_UNCLEAR) {
+            foreach ($this->ipResolver->candidates() as $candidate) {
+                $candidates[] = $candidate + ['url' => wp_nonce_url(
+                    admin_url('admin-post.php?action=' . self::ACTION_CHOOSE_ADDRESS . '&source=' . rawurlencode($candidate['source']) . '&address=' . rawurlencode($candidate['address'])),
+                    self::ACTION_CHOOSE_ADDRESS
+                )];
+            }
+        }
+
         $this->renderField('client_ip_status', [
             'field' => 'client_ip_status',
+            'finding' => $finding,
+            'automatic' => $route === VisitorRoute::AUTOMATIC,
+            'candidates' => $candidates,
             'detected' => $detected,
             'connection_ip' => $this->ipResolver->connectionAddress(),
-            'mismatch' => $detected !== $route,
-            'suggest_cloudflare' => $detected === VisitorRoute::CLOUDFLARE && $route !== VisitorRoute::CLOUDFLARE,
+            // Automatic follows what each visit shows, so it never disagrees with this one.
+            'mismatch' => $route !== VisitorRoute::AUTOMATIC && $detected !== $route,
+            'suggest_cloudflare' => $route !== VisitorRoute::AUTOMATIC && $detected === VisitorRoute::CLOUDFLARE && $route !== VisitorRoute::CLOUDFLARE,
             'use_cloudflare_url' => wp_nonce_url(
                 admin_url('admin-post.php?action=' . self::ACTION_USE_CLOUDFLARE),
                 self::ACTION_USE_CLOUDFLARE
@@ -127,7 +148,6 @@ final class ClientIpSettingsController
         $this->renderField('client_ip_seen', [
             'field' => 'client_ip_seen',
             'client_ip' => $this->ipResolver->resolve(),
-            'description' => __('In another browser tab, search for "what is my IP": it should show the same address. If it doesn\'t, LunarShield is seeing your proxy instead of you, and your answer above needs changing.', 'lunarshield'),
         ]);
     }
 
@@ -179,6 +199,41 @@ final class ClientIpSettingsController
             'value' => ClientIpSettings::toText($this->settings->get('trusted_proxies', [])),
             'description' => __('IP addresses or ranges of your proxies or load balancers, one per line (for example 10.0.0.0/8). LunarShield only reads the header when a request really comes from one of these, so visitors can\'t fake their address.', 'lunarshield'),
         ]);
+    }
+
+    /**
+     * Saves the address the owner picked in the unclear case (V4) as Manual settings. The link
+     * names a source and the address the owner saw; they're used only if this request is still
+     * unclear and offers that same source with that same address.
+     */
+    public function handleChooseAddress(): void
+    {
+        if (!current_user_can(self::CAPABILITY)) {
+            wp_die(esc_html__('You do not have permission to perform this action.', 'lunarshield'));
+            return;
+        }
+
+        $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
+        if (!wp_verify_nonce($nonce, self::ACTION_CHOOSE_ADDRESS)) {
+            wp_die(esc_html__('Security check failed.', 'lunarshield'));
+            return;
+        }
+
+        $source = isset($_GET['source']) ? sanitize_key(wp_unslash($_GET['source'])) : '';
+        $address = isset($_GET['address']) ? IpRange::normalize(sanitize_text_field(wp_unslash($_GET['address']))) : null;
+        $offered = ['source' => $source, 'address' => $address];
+        if (
+            $address !== null
+            && $this->ipResolver->finding() === AutomaticClientIp::FOUND_UNCLEAR
+            && in_array($offered, $this->ipResolver->candidates(), true)
+        ) {
+            $chosen = VisitorRoute::forCandidate($source, $this->ipResolver->connectionAddress(), $this->settings->getAll());
+            if ($chosen !== null) {
+                $this->settings->replace($chosen);
+            }
+        }
+
+        wp_safe_redirect(admin_url('admin.php?page=' . self::PAGE_SLUG . '&tab=visitor-ip'));
     }
 
     public function handleUseCloudflare(): void
@@ -234,6 +289,11 @@ final class ClientIpSettingsController
         }
 
         return $status;
+    }
+
+    private static function routeTitle(): string
+    {
+        return __('Where LunarShield gets visitors\' addresses', 'lunarshield');
     }
 
     private function route(): string

@@ -126,7 +126,11 @@ final class InfrastructureProvider implements ServiceProviderInterface
 
         $container->bind(
             SchemaMigrator::class,
-            static fn (Container $c): object => new SchemaMigrator($c->get(EventsTable::class), $c->get(ClockInterface::class))
+            static fn (Container $c): object => new SchemaMigrator(
+                $c->get(EventsTable::class),
+                $c->get(ClockInterface::class),
+                $c->get(SettingsRepositoryInterface::class)
+            )
         );
 
         $container->bind(

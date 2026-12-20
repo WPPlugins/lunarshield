@@ -6,8 +6,10 @@ namespace MoonBaseOneIT\LunarShield\Infrastructure\Database;
 
 defined('ABSPATH') || exit;
 
+use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\Contracts\SchemaInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\Time\ClockInterface;
+use MoonBaseOneIT\LunarShield\Services\ClientIp\VisitorRoute;
 
 /**
  * Brings the plugin's storage up to date. Runs on activation and on every load, because
@@ -15,23 +17,27 @@ use MoonBaseOneIT\LunarShield\Infrastructure\Time\ClockInterface;
  *
  * - Network: the events table is shared by every site, so its schema version (OPTION) is a
  *   network option. On a single site, core keeps network options in wp_options too.
- * - Site: each site removes its own leftovers once (SITE_OPTION). Site version 1 retires the
- *   login counters the events table replaced (`lunarshield_metrics`, the old Reports cache),
- *   only once the table exists.
+ * - Site: each site upgrades its own data once (SITE_OPTION), only once the table exists.
+ *   Site version 1 retires the login counters the events table replaced (`lunarshield_metrics`,
+ *   the old Reports cache). Site version 2 (1.4.0) moves a Visitor IP of "Directly" to
+ *   Automatic (docs/plans/visitor-ip.md).
  */
 final class SchemaMigrator
 {
     public const VERSION = 3;
     public const OPTION = 'lunarshield_db_version';
-    public const SITE_VERSION = 1;
+    public const SITE_VERSION = 2;
     public const SITE_OPTION = 'lunarshield_site_version';
     public const LOCK_OPTION = 'lunarshield_migration_lock';
     public const LOCK_SECONDS = 300;
     private const RETIRED_OPTIONS = ['lunarshield_metrics'];
     private const RETIRED_TRANSIENTS = ['lunarshield_report_overview_v1'];
 
-    public function __construct(private readonly SchemaInterface $schema, private readonly ClockInterface $clock)
-    {
+    public function __construct(
+        private readonly SchemaInterface $schema,
+        private readonly ClockInterface $clock,
+        private readonly SettingsRepositoryInterface $settings
+    ) {
     }
 
     /**
@@ -61,12 +67,21 @@ final class SchemaMigrator
             }
         }
 
-        if (self::version(get_option(self::SITE_OPTION, 0)) < self::SITE_VERSION) {
-            foreach (self::RETIRED_OPTIONS as $option) {
-                delete_option($option);
+        $siteVersion = self::version(get_option(self::SITE_OPTION, 0));
+        if ($siteVersion < self::SITE_VERSION) {
+            if ($siteVersion < 1) {
+                foreach (self::RETIRED_OPTIONS as $option) {
+                    delete_option($option);
+                }
+                foreach (self::RETIRED_TRANSIENTS as $transient) {
+                    delete_transient($transient);
+                }
             }
-            foreach (self::RETIRED_TRANSIENTS as $transient) {
-                delete_transient($transient);
+            if ($siteVersion < 2) {
+                $upgraded = VisitorRoute::upgradedToAutomatic($this->settings->getAll());
+                if ($upgraded !== null) {
+                    $this->settings->replace($upgraded);
+                }
             }
             update_option(self::SITE_OPTION, self::SITE_VERSION, true);
         }

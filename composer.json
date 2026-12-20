@@ -2,7 +2,7 @@
   "name": "moonbaseoneit/lunarshield",
   "description": "LunarShield - security hardening utilities for WordPress.",
   "type": "wordpress-plugin",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "license": "GPL-2.0-or-later",
   "require": {
     "php": ">=8.3",
@@ -52,6 +52,10 @@
     "test:a11y": [
       "Composer\\Config::disableProcessTimeout",
       "bash scripts/local/wp-a11y-docker.sh"
+    ],
+    "test:voiceover": [
+      "Composer\\Config::disableProcessTimeout",
+      "A11Y_SUITE=test:voiceover bash scripts/local/wp-a11y-docker.sh"
     ],
     "build:release": "bash scripts/build-release.sh"
   },

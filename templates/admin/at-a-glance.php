@@ -25,6 +25,8 @@ $lunarshield_hints = [
     AtAGlance::HINT_ROUTE_MISMATCH => __('Check this: your visit doesn\'t match your answer.', 'lunarshield'),
     AtAGlance::HINT_NO_PROXIES => __('Check this: no proxy addresses are listed.', 'lunarshield'),
     AtAGlance::HINT_NGINX_RULE => __('Check this: on Nginx your host has to add a rule.', 'lunarshield'),
+    AtAGlance::HINT_UNCLEAR => __('Check this: LunarShield can\'t tell which address is yours.', 'lunarshield'),
+    AtAGlance::HINT_NOT_REACHING => __('Check this: visitors\' addresses aren\'t reaching WordPress.', 'lunarshield'),
 ];
 ?>
 <section class="lunarshield-glance" aria-labelledby="lunarshield-glance-title">
@@ -46,6 +48,7 @@ $lunarshield_hints = [
                 $lunarshield_status = match ($lunarshield_row['tab'] . ':' . $lunarshield_row['status']) {
                     'login:' . AtAGlance::STATUS_ON => __('On', 'lunarshield'),
                     'login:' . AtAGlance::STATUS_OFF, 'hardening:' . AtAGlance::STATUS_OFF => __('Off', 'lunarshield'),
+                    'visitor-ip:' . VisitorRoute::AUTOMATIC => __('Automatic', 'lunarshield'),
                     'visitor-ip:' . VisitorRoute::DIRECT => __('Visitors reach your site directly', 'lunarshield'),
                     'visitor-ip:' . VisitorRoute::CLOUDFLARE => __('Through Cloudflare', 'lunarshield'),
                     'visitor-ip:' . VisitorRoute::PROXY => __('Through another proxy or load balancer', 'lunarshield'),

@@ -7,6 +7,7 @@ namespace MoonBaseOneIT\LunarShield\Infrastructure\Settings;
 defined('ABSPATH') || exit;
 
 use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
+use MoonBaseOneIT\LunarShield\Services\ClientIp\ClientIpPolicy;
 use MoonBaseOneIT\LunarShield\Services\Syslog\SyslogSettings;
 
 final class WpOptionsSettingsRepository implements SettingsRepositoryInterface
@@ -28,7 +29,7 @@ final class WpOptionsSettingsRepository implements SettingsRepositoryInterface
         'logging_level' => 'warning', // debug|info|notice|warning|error|critical|alert|emergency
 
         // Client IP detection (see ClientIpPolicy). Safe default: the connection address only.
-        'client_ip_source' => 'remote_addr',
+        'client_ip_source' => ClientIpPolicy::SOURCE_AUTOMATIC,
         'trust_cloudflare' => false,
         // Opt-in weekly download of Cloudflare's ranges (contacts api.cloudflare.com).
         'cloudflare_ranges_auto_update' => false,

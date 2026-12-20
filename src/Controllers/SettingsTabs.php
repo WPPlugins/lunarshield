@@ -80,7 +80,7 @@ final class SettingsTabs
     {
         return match ($tab) {
             'login' => __('Stops password guessing by pausing logins from an address after too many failed tries. Most sites only need to turn it on: the suggested numbers suit almost everyone.', 'lunarshield'),
-            'visitor-ip' => __('Tells LunarShield how visitors reach your site, so it sees each visitor\'s real address and blocks the right people. Most sites are reached directly. If you aren\'t sure, check "What we see" below.', 'lunarshield'),
+            'visitor-ip' => __('LunarShield needs each visitor\'s real address to block the right people. On Automatic it works this out by itself, and this tab shows what it found on your visit.', 'lunarshield'),
             'hardening' => __('Small changes that make your site harder to attack. Each one is safe to turn on for most sites.', 'lunarshield'),
             'reports-privacy' => __('How long LunarShield keeps its record of security events, and whether it shortens visitors\' IP addresses for privacy.', 'lunarshield'),
             'logging' => __('Copies security events to your server\'s log, or to your own syslog server or SIEM. This is optional: most sites can leave it off.', 'lunarshield'),

@@ -4,7 +4,7 @@ Tags: security, hardening, login, rate-limiter
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -37,13 +37,12 @@ No. End users can install and configure LunarShield from WordPress admin.
 
 = My site is behind Cloudflare or a proxy. What should I set? =
 
-Go to LunarShield → Settings → Visitor IP and answer "How do visitors reach your site?". "What we
-see" shows how your own visit arrived, and LunarShield marks the matching answer as recommended.
-Choose "Through Cloudflare" if your site uses Cloudflare's proxy (orange cloud). For your own load
-balancer or reverse proxy, choose "Through another proxy or load balancer", then under Advanced
-pick the header it sets (usually X-Forwarded-For) and list its IP addresses. Headers are only
-believed for requests that arrive from those addresses, so visitors cannot fake their address.
-Choose "Directly" if your site is not behind a proxy.
+Usually nothing. LunarShield → Settings → Visitor IP is set to Automatic, which finds each
+visitor's real address. It reads Cloudflare's header only on connections from Cloudflare's
+addresses, and X-Forwarded-For only on connections from your host's private network, so visitors
+cannot fake their address. If your host told you to use a specific setup, for example a website
+firewall with public addresses, choose "Through another proxy or load balancer", then under
+Advanced pick the header it sets and list its IP addresses.
 
 = Does LunarShield contact any outside service? =
 
@@ -75,6 +74,15 @@ LunarShield can also send security events to a syslog server you choose (your ow
 * **What is sent:** each security event, in the standard RFC 5424 format: the time, the event type, the IP address (shortened if "Shorten IP addresses" is on), the username tried, the user ID, the sign-in method, the browser's user agent and your site's host name. Passwords are never sent. Choose TLS (encrypted, and the server's certificate is checked) whenever your server supports it; TCP and UDP are not encrypted, so use them only when the server is on a private network or VPN. Events are sent within moments of happening, after the page has loaded, and retried every 15 minutes while the server can't be reached. The server keeps these events under its own retention settings.
 
 == Changelog ==
+
+= 1.4.0 =
+
+* New: Visitor IP works itself out. A new default, Automatic, finds each visitor's real address from how the visit arrives. It reads Cloudflare's header only on connections from Cloudflare, and your host's proxy header only on connections from your host's private network. Sites set to "Directly" move to Automatic when they update; Cloudflare and proxy setups stay as they are.
+* New: The Visitor IP tab shows what LunarShield found on your visit instead of asking a question, and the four answers are under Advanced. If LunarShield can't tell which address is yours, the tab lists the possible addresses for you to choose from, and says which server it will then trust.
+* Changed: The Visitor IP notice and "At a glance" only speak up when LunarShield can't tell which address is yours, or when a live site sees nothing but a private address.
+* Security: Fixed a way around login rate limiting on sites set to "Through another proxy or load balancer". Text a visitor added to the X-Forwarded-For header could make LunarShield count their failed logins against the proxy's address instead of their own.
+* Fix: An IPv4 visitor shown as ::ffff:a.b.c.d (on some dual-stack servers) now counts as the same visitor as their plain IPv4 address.
+* Accessibility: Screen readers now announce "Settings saved." and syslog test results after the page reloads.
 
 = 1.3.0 =
 
@@ -118,6 +126,10 @@ LunarShield can also send security events to a syslog server you choose (your ow
 * Initial stable release.
 
 == Upgrade Notice ==
+
+= 1.4.0 =
+
+Visitor IP now works out each visitor's address automatically, and a security fix closes a way around login rate limiting on sites behind a proxy or load balancer. Recommended for all sites.
 
 = 1.3.0 =
 

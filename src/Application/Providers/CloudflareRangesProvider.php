@@ -11,6 +11,7 @@ use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
 use MoonBaseOneIT\LunarShield\Infrastructure\Container;
 use MoonBaseOneIT\LunarShield\Infrastructure\Time\ClockInterface;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\CloudflareRangeSource;
+use MoonBaseOneIT\LunarShield\Services\ClientIp\VisitorRoute;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\CloudflareRangesUpdater;
 
 /**
@@ -68,7 +69,7 @@ final class CloudflareRangesProvider implements HookProviderInterface
 
     private function enabled(): bool
     {
-        return (bool) $this->settings->get('trust_cloudflare', false)
+        return VisitorRoute::usesCloudflareList($this->settings->getAll())
             && (bool) $this->settings->get(CloudflareRangeSource::SETTING, false);
     }
 }

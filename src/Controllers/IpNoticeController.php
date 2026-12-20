@@ -9,6 +9,7 @@ defined('ABSPATH') || exit;
 use MoonBaseOneIT\LunarShield\Application\Contracts\NoticeDismissalStoreInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\RendererInterface;
 use MoonBaseOneIT\LunarShield\Application\Contracts\SettingsRepositoryInterface;
+use MoonBaseOneIT\LunarShield\Services\ClientIp\AutomaticClientIp;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\RouteMismatch;
 use MoonBaseOneIT\LunarShield\Services\ClientIp\VisitorRoute;
 use MoonBaseOneIT\LunarShield\Services\IpResolver;
@@ -23,6 +24,8 @@ final class IpNoticeController
     public const ACTION_DISMISS = 'lunarshield_dismiss_ip_notice';
     /** Added to the Visitor IP tab's URL by "Use Cloudflare settings". */
     public const APPLIED_ARG = 'lunarshield_cloudflare';
+    public const KIND_UNCLEAR = 'unclear';
+    public const KIND_NOT_REACHING = 'not_reaching';
 
     private const CAPABILITY = 'manage_options';
     private const TEMPLATE = 'admin/ip-notice.php';
@@ -54,7 +57,7 @@ final class IpNoticeController
                 $this->renderer->render(self::TEMPLATE, ['kind' => 'cloudflare_applied']);
             }
 
-            // "What we see" on the tab already explains any mismatch.
+            // "What LunarShield found" on the tab already explains any mismatch.
             return;
         }
 
@@ -107,8 +110,20 @@ final class IpNoticeController
      */
     private function situation(): ?array
     {
-        $detected = $this->ipResolver->connectionRoute();
         $answer = VisitorRoute::fromSettings($this->settings->getAll());
+        if ($answer === VisitorRoute::AUTOMATIC) {
+            // Same rule as "At a glance": only what Automatic can't sort out by itself.
+            $finding = $this->ipResolver->finding();
+            $kind = match (true) {
+                $finding === AutomaticClientIp::FOUND_UNCLEAR => self::KIND_UNCLEAR,
+                $finding === AutomaticClientIp::FOUND_LOCAL && SiteEnvironment::isLive() => self::KIND_NOT_REACHING,
+                default => null,
+            };
+
+            return $kind === null ? null : ['mismatch' => $kind, 'key' => $finding . ':' . $answer];
+        }
+
+        $detected = $this->ipResolver->connectionRoute();
         $mismatch = RouteMismatch::between($detected, $answer);
 
         return $mismatch === null ? null : ['mismatch' => $mismatch, 'key' => $detected . ':' . $answer];

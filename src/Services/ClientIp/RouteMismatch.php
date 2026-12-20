@@ -23,6 +23,11 @@ final class RouteMismatch
      */
     public static function between(string $detected, string $answer): ?string
     {
+        // Automatic follows what each visit shows, so it can't disagree with one.
+        if ($answer === VisitorRoute::AUTOMATIC) {
+            return null;
+        }
+
         if ($detected === VisitorRoute::CLOUDFLARE && $answer !== VisitorRoute::CLOUDFLARE) {
             return self::CLOUDFLARE;
         }

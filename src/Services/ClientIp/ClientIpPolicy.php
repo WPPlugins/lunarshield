@@ -18,12 +18,15 @@ final class ClientIpPolicy
     public const SOURCE_CF_CONNECTING_IP = 'cf-connecting-ip';
     public const SOURCE_X_FORWARDED_FOR = 'x-forwarded-for';
     public const SOURCE_X_REAL_IP = 'x-real-ip';
+    /** Works the address out per request (AutomaticClientIp); IpResolver handles it, not this policy. */
+    public const SOURCE_AUTOMATIC = 'auto';
 
     public const SOURCES = [
         self::SOURCE_REMOTE_ADDR,
         self::SOURCE_CF_CONNECTING_IP,
         self::SOURCE_X_FORWARDED_FOR,
         self::SOURCE_X_REAL_IP,
+        self::SOURCE_AUTOMATIC,
     ];
 
     /**
@@ -44,6 +47,7 @@ final class ClientIpPolicy
         }
 
         if ($this->source === self::SOURCE_REMOTE_ADDR
+            || $this->source === self::SOURCE_AUTOMATIC
             || !in_array($this->source, self::SOURCES, true)
             || !$this->isTrustedProxy($connection)) {
             return $connection;
@@ -79,22 +83,21 @@ final class ClientIpPolicy
             return null;
         }
 
-        $hops = [];
-        foreach (explode(',', $value) as $entry) {
+        // Entries left of the first untrusted hop are never parsed, so junk the visitor sent there
+        // can't hide them behind the proxy's address.
+        $ip = null;
+        foreach (array_reverse(explode(',', $value)) as $entry) {
             $ip = self::normalize(trim($entry));
             if ($ip === null) {
                 return null;
             }
-            $hops[] = $ip;
-        }
-
-        foreach (array_reverse($hops) as $ip) {
             if (!$this->isTrustedProxy($ip)) {
                 return $ip;
             }
         }
 
-        return $hops[0];
+        // Every hop is a trusted proxy: the leftmost is the closest we know to the visitor.
+        return $ip;
     }
 
     private static function normalize(string $ip): ?string

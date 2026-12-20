@@ -15,7 +15,6 @@ final class IpAnonymizer
 {
     private const IPV4_PREFIX = 24;
     private const IPV6_PREFIX = 48;
-    private const MAPPED_IPV4 = "\0\0\0\0\0\0\0\0\0\0\xFF\xFF";
 
     public static function anonymize(string $ip): string
     {
@@ -25,11 +24,8 @@ final class IpAnonymizer
         }
 
         $packed = (string) inet_pton($normalized);
-        $prefix = match (true) {
-            strlen($packed) === 4 => self::IPV4_PREFIX,
-            str_starts_with($packed, self::MAPPED_IPV4) => 96 + self::IPV4_PREFIX,
-            default => self::IPV6_PREFIX,
-        };
+        // IpRange::normalize already turned an IPv4-mapped address into IPv4.
+        $prefix = strlen($packed) === 4 ? self::IPV4_PREFIX : self::IPV6_PREFIX;
 
         $range = IpRange::fromString($normalized . '/' . $prefix);
 

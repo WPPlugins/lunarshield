@@ -312,7 +312,13 @@ final class SettingsController
     {
         // Set by WordPress from SERVER_SOFTWARE (wp-includes/vars.php).
         $isNginx = !empty($GLOBALS['is_nginx']);
-        $rows = AtAGlance::rows($this->settings->getAll(), $this->ipResolver->connectionRoute(), $isNginx);
+        $rows = AtAGlance::rows(
+            $this->settings->getAll(),
+            $this->ipResolver->connectionRoute(),
+            $isNginx,
+            $this->ipResolver->finding(),
+            SiteEnvironment::isLive()
+        );
 
         return array_map(fn (array $row): array => $row + [
             'label' => SettingsTabs::label($row['tab']),
@@ -338,6 +344,18 @@ final class SettingsController
             [],
             LUNARSHIELD_VERSION
         );
+
+        // Screen readers don't read out a notice that arrives with the page ("Settings saved.",
+        // a syslog test result); this script announces it with wp.a11y.speak().
+        if ($hook === 'toplevel_page_' . self::PAGE_SLUG) {
+            wp_enqueue_script(
+                'lunarshield-settings-notices',
+                plugins_url('../../assets/js/settings-notices.js', __FILE__),
+                ['wp-a11y'],
+                LUNARSHIELD_VERSION,
+                ['in_footer' => true, 'strategy' => 'defer']
+            );
+        }
     }
 
     public function renderDisableUploadsPhpExecutionField(): void

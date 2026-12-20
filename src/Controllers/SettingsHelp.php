@@ -45,12 +45,12 @@ final class SettingsHelp
                 __('LunarShield counts wrong passwords per address. For example, with 5 allowed in 300 seconds: after the fifth wrong password within 5 minutes of the first, that address waits until those 5 minutes are up before it can try again.', 'lunarshield'),
                 __('A correct password doesn\'t reset the count, so an attacker can\'t slip extra guesses in between real logins.', 'lunarshield'),
                 __('You can\'t lock yourself out for good: wait for the period to end, or have another administrator unblock your address on the Reports page.', 'lunarshield'),
-                __('If your site is behind Cloudflare or another proxy, set up the Visitor IP tab first. Otherwise every visitor can look like the same address, and one person\'s mistakes pause everyone.', 'lunarshield'),
+                __('If your site is behind Cloudflare or another proxy, keep the Visitor IP tab on Automatic (the default), so LunarShield sees each visitor\'s real address. Otherwise every visitor can look like the same address, and one person\'s mistakes pause everyone.', 'lunarshield'),
             ],
             'visitor-ip' => [
-                __('LunarShield counts wrong passwords per visitor address. If your site is behind Cloudflare or another proxy, every request seems to come from the proxy, so one person\'s mistakes could pause everyone. Your answer tells LunarShield where to find each visitor\'s real address.', 'lunarshield'),
-                __('How to tell: if you set up Cloudflare for your domain and its cloud icon is orange, choose Cloudflare. If your host mentions a load balancer, reverse proxy or website firewall, choose another proxy and ask them for its addresses. Otherwise, choose Directly.', 'lunarshield'),
-                __('To check your answer, "Your IP as LunarShield sees it" should match what a "what is my IP" search shows. Visitors can\'t fake their address: LunarShield only reads a proxy\'s header when the request really comes from that proxy.', 'lunarshield'),
+                __('LunarShield counts wrong passwords per visitor address. If your site is behind Cloudflare or another proxy, every request can seem to come from the proxy, so one person\'s mistakes could pause everyone. Automatic, the recommended answer, finds each visitor\'s real address for you.', 'lunarshield'),
+                __('Automatic reads Cloudflare\'s header only on connections that really come from Cloudflare, and a load balancer\'s header only on connections from your host\'s private network, so visitors can\'t fake their address. Choose another answer only if your host told you to, for example for a website firewall with public addresses.', 'lunarshield'),
+                __('If LunarShield can\'t tell which address is yours, the tab lists the addresses your visit could be from. Choose the one that matches a "what is my IP" search in the same browser.', 'lunarshield'),
             ],
             'hardening' => [
                 __('Hiding the version removes the "generator" tag, the version in your feeds and the ?ver= number on scripts and styles. Some caching or CDN setups use ?ver= to load new files after an update: if visitors see old styles after you update, turn this off.', 'lunarshield'),

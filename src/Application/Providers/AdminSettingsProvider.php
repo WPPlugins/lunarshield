@@ -32,6 +32,7 @@ final class AdminSettingsProvider implements HookProviderInterface
         // Runs after registerSettings, so the section appears below the existing ones.
         add_action('admin_init', [$clientIp, 'registerFields']);
         add_action('admin_post_' . ClientIpSettingsController::ACTION_USE_CLOUDFLARE, [$clientIp, 'handleUseCloudflare']);
+        add_action('admin_post_' . ClientIpSettingsController::ACTION_CHOOSE_ADDRESS, [$clientIp, 'handleChooseAddress']);
 
         /** @var SyslogSettingsController $syslog */
         $syslog = $container->get(SyslogSettingsController::class);
